@@ -22,6 +22,9 @@ keeps the historical keys (`jt.theme.v1`, `jt.rail.open`, …) via `configure()`
 - **Never break `js/changelog.js` parseability** — Manager and the launcher
   read it live. Fleet format, newest first; leave `ts` EMPTY on new entries
   (CI stamps via `.github/stamp-changelog.mjs`); never hand-edit `date`.
+  Leave `v` as `null` as well — the stamper assigns it, because two branches
+  that each guess "top + 1" both get it wrong. See polecat-platform
+  docs/SHELL-API.md and this repo's `.gitattributes`.
 - **Smoke before ship**: `node .github/smoke-test.mjs` — Playwright, Chromium
   AND WebKit, 390×780 + desktop, zero pageerrors. Mobile is a release gate.
 - **Local-first**: data in `localStorage` (`jt.workspace`) via `js/store.js`
