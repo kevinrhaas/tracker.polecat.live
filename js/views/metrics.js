@@ -731,5 +731,5 @@ export function renderMetrics(view, ctx, params){
   }
   view.append(card('Aging alerts', 'Jobs sitting longer than their stage should', agingBody));
 
-  view.append(el('div',{class:'print-footer', text:`JobTracker — printed ${fmtDateTime(new Date())} · ${jobs.length} job${jobs.length===1?'':'s'} total`}));
+  view.append(el('div',{class:'print-footer', text:`Tracker — printed ${fmtDateTime(new Date())} · ${jobs.length} job${jobs.length===1?'':'s'} total`}));
 }

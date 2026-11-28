@@ -4,11 +4,14 @@
 // A four-step stepper that ingests data from several shapes and lands it in
 // the store as fresh jobs (or, for our own workspace export, merges it whole):
 //   1. Source   — upload a file, paste text, or load generated sample data.
-//   2. Map      — auto-guess source→JobTracker column mapping (editable).
-//   3. Preview  — validate every row, flag duplicates/errors, pick a policy.
+//   2. Map      — auto-guess source→Tracker column mapping (editable).
+//   3. Preview  — validate every row, flag errors and exact repeats, pick a policy.
+//
+// Job numbers may repeat: the letter (the piece version) tells the pieces and
+// revisions of one job apart, so a repeated job # is imported as it is.
 //   4. Done     — commit via Store.bulkInsert, summarize, offer an error report.
 //
-// Supported inputs: the app's own JSON export (jobtracker.vN — imported whole),
+// Supported inputs: the app's own JSON export (tracker.vN — imported whole),
 // the Airtable records[].fields JSON, and CSV / TSV / Excel-pasted / Microsoft
 // Forms exports (all the same delimited-text path with column mapping).
 // Nothing is written until the final "Import" click, so Cancel is a clean
@@ -19,7 +22,7 @@ import { el, field, toast, download, escapeHtml } from '../../vendor/polecat-she
 import { icon } from '../icons.js';
 import { generateSampleJobs } from '../seed.js';
 
-// Target JobTracker fields offered in the mapping dropdown. `*` = required.
+// Target Tracker fields offered in the mapping dropdown. `*` = required.
 const TARGET_FIELDS = [
   ['jobNumber','Job #'], ['letter','Letter'], ['name','Project name *'],
   ['type','Type'], ['client','Client'], ['divisions','Division(s)'],
@@ -136,7 +139,7 @@ function parseDelimited(text){
 //                       requests (the one that also posts to Trello).
 //   2. "creative-csv" — the positional, header-less CSV (.txt, often UTF-16)
 //                       exported for design/print requests.
-// Both are normalized into rows keyed by JobTracker field names, so the normal
+// Both are normalized into rows keyed by Tracker field names, so the normal
 // mapping → preview → create pipeline takes over from there.
 
 // Parse one CSV line (quoted fields, "" escapes) into an array of cells.
@@ -248,7 +251,7 @@ export function renderImport(view, ctx, params){
     workspace:null, mergeWorkspace:true,
     rows:[], columns:[], mapping:{},
     errorMode:'valid',   // 'valid' | 'all'
-    dupMode:'skip',      // 'skip'  | 'renumber'
+    dupMode:'keep',      // 'keep' | 'skip' — exact repeats (same job #, letter and name)
     prepared:null, summary:null, badRows:null,
   };
 
@@ -402,7 +405,7 @@ export function renderImport(view, ctx, params){
       catch(e){ toast('That looks like JSON but would not parse', { body:String(e.message||e), kind:'err' }); return; }
 
       // Our own workspace export → whole-workspace merge path.
-      if(json && (json.jobs || (typeof json.format==='string' && json.format.startsWith('jobtracker')))){
+      if(json && (json.jobs || (typeof json.format==='string' && /^(job)?tracker/.test(json.format)))){
         S.mode = 'workspace'; S.workspace = json;
         S.step = 2; paint(); return;
       }
@@ -445,7 +448,7 @@ export function renderImport(view, ctx, params){
         el('div',{class:'wiz-callout'}, [
           el('div',{class:'wc-ic', html:icon('db',22)}),
           el('div',{}, [
-            el('b',{text:'This is a JobTracker workspace export.'}),
+            el('b',{text:'This is a Tracker workspace export.'}),
             el('p',{class:'muted', style:'margin:4px 0 0',
               text:`Detected ${n} job${n===1?'':'s'} plus pick lists, saved views and settings. You can import it whole — no column mapping needed.`}),
           ]),
@@ -466,13 +469,13 @@ export function renderImport(view, ctx, params){
     // Mapping table for delimited / Airtable rows.
     box.append(el('p',{class:'muted', style:'margin-top:0'},
       [el('span',{text:`Parsed `}), el('b',{text:String(S.rows.length)}),
-       el('span',{text:` row${S.rows.length===1?'':'s'} from ${S.sourceLabel}. Match each source column to a JobTracker field — we pre-filled our best guesses.`})]));
+       el('span',{text:` row${S.rows.length===1?'':'s'} from ${S.sourceLabel}. Match each source column to a Tracker field — we pre-filled our best guesses.`})]));
 
     const sample = S.rows[0] || {};
     const wrapT = el('div',{class:'tbl-wrap'});
     const tbl = el('table',{class:'tbl map-tbl'});
     tbl.append(el('thead',{}, el('tr',{}, [
-      el('th',{text:'Source column'}), el('th',{text:'Sample value'}), el('th',{text:'JobTracker field'}),
+      el('th',{text:'Source column'}), el('th',{text:'Sample value'}), el('th',{text:'Tracker field'}),
     ])));
     const tb = el('tbody');
     S.columns.forEach(col=>{
@@ -525,7 +528,12 @@ export function renderImport(view, ctx, params){
   // ======================================================================
   // Build normalized job objects and grade every row.
   function prepare(){
-    const existing = new Set(Store.jobs().map(j=>String(j.jobNumber)));
+    // A repeated job # is normal (one job, several pieces/versions, told apart
+    // by the letter). Only an exact repeat — same job #, letter AND name as a
+    // job already here or earlier in this file — is flagged, since that is
+    // usually the same row imported twice. It still imports unless skipped.
+    const repeatKey = j => [j.jobNumber, j.letter, j.name].map(v=>String(v??'').trim().toLowerCase()).join('\u0001');
+    const existing = new Set(Store.jobs().filter(j=>j.jobNumber!=null && String(j.jobNumber).trim()).map(repeatKey));
     const batch = new Set();
     const statuses = new Set(Store.meta().statuses.map(s=>s.name));
     const types = new Set(Store.meta().types.map(t=>t.name));
@@ -537,14 +545,14 @@ export function renderImport(view, ctx, params){
 
       if(!job.name || !String(job.name).trim()){ level='error'; reasons.push('Missing project name'); }
 
-      // Duplicate job number (existing store OR earlier in this batch).
-      const num = job.jobNumber!=null ? String(job.jobNumber) : '';
-      if(num){
-        if(existing.has(num) || batch.has(num)){
-          if(level!=='error'){ level='dup'; }
-          reasons.push(`Duplicate job # ${num}`);
+      const num = job.jobNumber!=null ? String(job.jobNumber).trim() : '';
+      if(num && level!=='error'){
+        const k = repeatKey(job);
+        if(existing.has(k) || batch.has(k)){
+          level='dup';
+          reasons.push(`Same job # ${num}${job.letter?`, letter ${job.letter}`:''} and name as another job`);
         }
-        batch.add(num);
+        batch.add(k);
       }
 
       // Soft warnings — never block the row.
@@ -583,7 +591,7 @@ export function renderImport(view, ctx, params){
   function step3(){
     const box = el('div');
     const { results, counts } = S.prepared;
-    const importable = counts.ok + counts.warn + (S.dupMode==='renumber' ? counts.dup : 0);
+    const importable = counts.ok + counts.warn + (S.dupMode==='skip' ? 0 : counts.dup);
 
     // Summary KPIs.
     const kp = el('div',{class:'kpis wiz-kpis'});
@@ -595,7 +603,7 @@ export function renderImport(view, ctx, params){
     kp.append(
       kpi(counts.ok+counts.warn, 'Valid rows', 'accent', 'check'),
       kpi(counts.warn, 'Warnings', counts.warn?'':'', 'warn'),
-      kpi(counts.dup, 'Duplicates', '', 'copy'),
+      kpi(counts.dup, 'Exact repeats', '', 'copy'),
       kpi(counts.error, 'Errors', counts.error?'danger':'', 'close'),
     );
     box.append(kp);
@@ -608,12 +616,12 @@ export function renderImport(view, ctx, params){
     ], S.errorMode, v=>{ S.errorMode=v; }));
     const dupWrap = el('label',{class:'check-row'});
     const dupCk = el('input',{type:'checkbox', checked: S.dupMode==='skip'?'checked':null,
-      onchange:e=>{ S.dupMode = e.target.checked?'skip':'renumber'; S.step=3; paint(); }});
+      onchange:e=>{ S.dupMode = e.target.checked?'skip':'keep'; S.step=3; paint(); }});
     dupWrap.append(dupCk, el('span',{}, [
-      el('b',{text:'Skip duplicate job numbers'}),
+      el('b',{text:'Skip exact repeats'}),
       el('div',{class:'tiny muted', text: S.dupMode==='skip'
-        ? `${counts.dup} duplicate row(s) will be skipped.`
-        : `Import anyway — duplicates get a fresh auto-assigned job number.`}),
+        ? `${counts.dup} row(s) with the same job #, letter and name as another job will be skipped.`
+        : `Repeated job numbers are fine — the letter tells the versions apart. Every row keeps the job # it has in the file.`}),
     ]));
     opts.append(dupWrap);
     box.append(opts);
@@ -655,7 +663,7 @@ export function renderImport(view, ctx, params){
     const map = {
       ok:   ['var(--success)','OK'],
       warn: ['var(--warning)','Warning'],
-      dup:  ['var(--info)','Duplicate'],
+      dup:  ['var(--info)','Repeat'],
       error:['var(--danger)','Error'],
     };
     const [color,label] = map[level] || map.ok;
@@ -696,8 +704,7 @@ export function renderImport(view, ctx, params){
       if(r.level==='error'){ skipped++; bad.push(r); continue; }
       if(r.level==='dup'){
         if(S.dupMode==='skip'){ skipped++; bad.push(r); continue; }
-        const j = { ...r.job }; delete j.jobNumber;   // let Store assign a fresh unique #
-        toInsert.push(j); continue;
+        toInsert.push(r.job); continue;   // keeps its own job # — repeats are allowed
       }
       toInsert.push(r.job);
     }
@@ -762,7 +769,7 @@ export function renderImport(view, ctx, params){
   function resetWizard(){
     Object.assign(S, {
       step:1, raw:'', mode:null, sourceLabel:'', workspace:null, mergeWorkspace:true,
-      rows:[], columns:[], mapping:{}, errorMode:'valid', dupMode:'skip',
+      rows:[], columns:[], mapping:{}, errorMode:'valid', dupMode:'keep',
       prepared:null, summary:null, badRows:null,
     });
     paint();

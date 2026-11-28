@@ -70,7 +70,7 @@ export async function openConflictDialog(ctx){
     foot:[
       el('button',{class:'btn ghost', text:'Decide later', onclick:()=>finish()}),
       el('button',{class:'btn', html:`${icon('download',15)} Download backup`, onclick:()=>{
-        download(`jobtracker-backup-${isoDate(Date.now())}.json`, JSON.stringify(Store.exportAll(), null, 2), 'application/json');
+        download(`tracker-backup-${isoDate(Date.now())}.json`, JSON.stringify(Store.exportAll(), null, 2), 'application/json');
         toast('Backup downloaded',{kind:'ok', ms:1800});
       }}),
       el('button',{class:'btn', html:`${icon('download',15)} Take theirs`, title:'Replace this browser’s copy with the database’s', onclick:async()=>{

@@ -1,4 +1,4 @@
-# JobTracker — creative job console
+# Tracker — creative job console
 
 A delightful, **local-first** console for a marketing & creative agency
 team to track, manage, and deliver marketing jobs end to end — from
@@ -93,11 +93,14 @@ reference/            Source material + the real sample export (importable)
 
 ## Backend roadmap
 
-1. **Local-first (now)** — pure browser app, IndexedDB for files.
-2. **API bridge** — opt-in `fetch()` adapter to a lightweight REST server over
-   SQLite / PostgreSQL.
-3. **BaaS** — Supabase / PocketBase for auth, RBAC, managed file storage.
-4. **Edge sync** — WebAssembly DB in-browser, auto-syncing when online.
+1. **Local-first** — the working copy is always in the browser (localStorage,
+   IndexedDB for files), so every view is instant and works offline.
+2. **Firebase (now)** — sign in with Google, Microsoft, or email (Firebase
+   Authentication); the team's workspace lives in Cloud Firestore and every
+   change mirrors up automatically. Two projects: `tracker-dev` for the
+   `/dev/` and `/stage/` previews, `tracker-prod` for production. Setup,
+   security rules and the data layout: [docs/FIREBASE.md](docs/FIREBASE.md).
+3. **Next** — file attachments in Cloud Storage, realtime updates.
 
 See the in-app **Docs → Developer** section for architecture, data model,
 security limitations, and deployment notes.

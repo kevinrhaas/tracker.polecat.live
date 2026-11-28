@@ -192,7 +192,7 @@ export function openQuickAdd(ctx){
     const q = input.value.trim();
     if(!q){
       preview.innerHTML='';
-      preview.append(el('span',{class:'ci', html:icon('wand',15)}), el('span',{class:'muted', text:'Start typing — JobTracker will pick out the type, client, due date and rush flag as you go.'}));
+      preview.append(el('span',{class:'ci', html:icon('wand',15)}), el('span',{class:'muted', text:'Start typing — Tracker will pick out the type, client, due date and rush flag as you go.'}));
       createBtn.disabled = true;
       return;
     }

@@ -1,4 +1,4 @@
-# Agency Job Tracker — https://jobtracker.polecat.live
+# Tracker — https://jobtracker.polecat.live
 User-agent: *
 Allow: /$
 Allow: /index.html

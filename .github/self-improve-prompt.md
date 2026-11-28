@@ -1,6 +1,6 @@
-# JobTracker — self-improvement run
+# Tracker — self-improvement run
 
-You are Claude Code improving **JobTracker**, the agency creative job
+You are Claude Code improving **Tracker**, the agency creative job
 console. It is a local-first, vanilla HTML/JS/CSS single-page app (no framework,
 no build step, ES modules) deployed to GitHub Pages at
 `jobtracker.polecat.live`. The marketing site is at the repo root (`index.html`)
@@ -60,4 +60,4 @@ top-level view** worth showing off, add it to the `DESKTOP` list in
 4. Leave the working tree committable; the workflow commits, deploys, and records
    cadence automatically.
 
-Be ambitious and tasteful. Make JobTracker a true joy to use.
+Be ambitious and tasteful. Make Tracker a true joy to use.

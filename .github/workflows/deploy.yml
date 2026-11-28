@@ -33,7 +33,7 @@ permissions:
 # One deploy at a time to the github-pages environment; let an in-progress
 # deploy finish before the next starts (prevents "deployment_queued" stalls).
 concurrency:
-  group: jobtracker-deploy
+  group: tracker-deploy
   cancel-in-progress: false
 
 jobs:

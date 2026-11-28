@@ -1,4 +1,4 @@
-# JobTracker — Roadmap
+# Tracker — Roadmap
 
 The hourly self-improvement loop (`.github/workflows/self-improve.yml`) works
 through this list. Each **feature run** should complete one substantial item
@@ -37,6 +37,22 @@ delightful + accessible + mobile-friendly, Central Time everywhere.
 - [x] Deploy + hourly self-improve GitHub Actions, smoke-test gate.
 
 ---
+
+## ✅ Shipped: Firebase sign-in and shared workspace
+
+- [x] Renamed JobTracker to **Tracker** across the app, site and docs (the
+      domain stays jobtracker.polecat.live for now; the fleet id stays
+      `jobtracker`).
+- [x] **Firebase replaces every other remote option.** Turso and the stub
+      database profiles are removed. Sign-in (Google, Microsoft, email +
+      password) with Firebase Authentication; the workspace in Cloud Firestore
+      with per-row diff sync, owner-managed member emails, and security rules.
+      Two projects: tracker-dev (previews) and tracker-prod (production).
+      See docs/FIREBASE.md.
+- [x] Import keeps repeated job numbers (the letter is the piece version);
+      only exact repeats (same job #, letter and name) are flagged.
+- [ ] Next: attachments in Cloud Storage; realtime listeners instead of
+      refresh-on-load; move the kiosk/intake form onto Firebase.
 
 ## 🎯 Next up (feature runs) — prioritized
 

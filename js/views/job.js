@@ -1005,7 +1005,7 @@ export function openJob(id, ctx={}){
   }
 
   // ---- mount -----------------------------------------------------------
-  const printFooter = el('div',{class:'print-footer', text:`JobTracker — printed ${fmtDateTime(new Date())}`});
+  const printFooter = el('div',{class:'print-footer', text:`Tracker — printed ${fmtDateTime(new Date())}`});
   const m = modal({ title:`Job #${job.jobNumber}`, icon:icon('folder',20), wide:true, body:[hero, tabsBar, bodyWrap, printFooter] });
   m.root.classList.add('full');
   refreshHero();

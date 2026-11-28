@@ -18,7 +18,7 @@ function topics(){ return [
   // ----------------------------- USER GUIDE -----------------------------
   { id:'getting-started', group:'user', title:'Getting started', icon:'rocket', html:`
     <h2>Getting started</h2>
-    <p>JobTracker is the creative team's job console — a single place to log projects,
+    <p>Tracker is the creative team's job console — a single place to log projects,
     watch them move through the pipeline, and report on what's shipping. It runs entirely
     in your browser, so it's fast and works offline once loaded.</p>
     <h3>How access works</h3>
@@ -34,7 +34,7 @@ function topics(){ return [
     </ol>
     <h3>Quick add</h3>
     <p>Press <kbd>Q</kbd> or the wand icon in the top bar for a faster way in: type a plain
-    sentence like <i>"rush social post for Membership due Friday"</i> and JobTracker picks out
+    sentence like <i>"rush social post for Membership due Friday"</i> and Tracker picks out
     the type, client or campaign, due date and rush flag as you type, then creates the job and
     opens the full editor so you can fill in anything it didn't catch.</p>
     <h3>The dashboard</h3>
@@ -177,7 +177,7 @@ function topics(){ return [
     <p>The <a data-go="import">Import wizard</a> walks you through bringing outside data in,
     step by step. It accepts:</p>
     <ul>
-      <li><b>JobTracker JSON</b> — a workspace export from Settings; imported whole, no mapping needed.</li>
+      <li><b>Tracker JSON</b> — a workspace export from Settings; imported whole, no mapping needed.</li>
       <li><b>CSV / TSV</b> — the classic spreadsheet export.</li>
       <li><b>Excel</b> — save your sheet as CSV, or copy-paste the cells straight into the wizard.</li>
       <li><b>Microsoft Forms</b> — export responses to Excel/CSV, then import that file the same way.</li>
@@ -185,7 +185,7 @@ function topics(){ return [
     </ul>
     <h3>Column mapping</h3>
     <p>For spreadsheet-style data the wizard shows a mapping table and pre-guesses which
-    source column feeds which JobTracker field (e.g. <span class="mono">Project ID → Job #</span>,
+    source column feeds which Tracker field (e.g. <span class="mono">Project ID → Job #</span>,
     <span class="mono">Project Name → Project</span>). Adjust any guess with the dropdowns.</p>
     <h3>Safe by design</h3>
     <p>Before anything is written, a preview grades every row as OK, Warning, Duplicate or
@@ -244,7 +244,7 @@ function topics(){ return [
     <h2>Tips &amp; keyboard shortcuts</h2>
     <table class="kbd-tbl">
       <tr><td><kbd>/</kbd></td><td>Jump to search — find a job by number, name, client or status</td></tr>
-      <tr><td><kbd>Q</kbd></td><td>Quick add — describe a job in plain text ("rush social post for Membership due Friday") and JobTracker fills in the type, client/campaign, due date and rush flag for you</td></tr>
+      <tr><td><kbd>Q</kbd></td><td>Quick add — describe a job in plain text ("rush social post for Membership due Friday") and Tracker fills in the type, client/campaign, due date and rush flag for you</td></tr>
       <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>K</kbd></td><td>Open the command palette — jump to a section, toggle theme, undo/redo, export, restart the tour</td></tr>
       <tr><td><kbd>Tab</kbd></td><td>Inside search: switch between <b>Jobs</b> and <b>Commands</b></td></tr>
       <tr><td><kbd>&gt;</kbd></td><td>Typed as the first character in search: jump straight to Commands</td></tr>
@@ -259,7 +259,7 @@ function topics(){ return [
   // --------------------------- DEVELOPER DOCS ---------------------------
   { id:'architecture', group:'dev', title:'Architecture overview', icon:'layers', html:`
     <h2>Architecture overview</h2>
-    <p>JobTracker is a <b>local-first</b>, single-page app built with plain HTML, CSS and
+    <p>Tracker is a <b>local-first</b>, single-page app built with plain HTML, CSS and
     ES modules — <b>no framework and no build step</b>. You can open the source, edit a file,
     and reload. Key modules:</p>
     <ul>
@@ -343,8 +343,8 @@ function topics(){ return [
 
   { id:'formats', group:'dev', title:'Import / export formats', icon:'download', html:`
     <h2>Import / export formats</h2>
-    <h3>JobTracker JSON (preferred)</h3>
-    <p><span class="mono">Store.exportAll()</span> emits <span class="mono">{ format:"jobtracker.v3",
+    <h3>Tracker JSON (preferred)</h3>
+    <p><span class="mono">Store.exportAll()</span> emits <span class="mono">{ format:"tracker.v3",
     exportedAt, …workspace }</span> — a complete, re-importable backup. <span class="mono">importAll(blob,
     {merge})</span> either merges the jobs or replaces the workspace wholesale.</p>
     <h3>CSV / Excel</h3>
@@ -372,16 +372,15 @@ function topics(){ return [
   { id:'roadmap', group:'dev', title:'Backend roadmap', icon:'rocket', html:`
     <h2>Backend roadmap</h2>
     <p>The store is deliberately abstracted so the persistence layer can evolve without
-    rewriting the views. The planned phases:</p>
+    rewriting the views.</p>
     <ol>
-      <li><b>Phase 1 — Local-first (now).</b> localStorage for the workspace, IndexedDB for
-      attachments. Fully offline, zero infrastructure.</li>
-      <li><b>Phase 2 — REST API bridge.</b> A thin server backing the same store interface,
-      persisting to <b>SQLite / Postgres</b>, enabling real multi-user sync and server-side auth.</li>
-      <li><b>Phase 3 — BaaS.</b> Adopt a backend-as-a-service such as <b>Supabase</b> or
-      <b>PocketBase</b> for auth, row-level security, storage and realtime out of the box.</li>
-      <li><b>Phase 4 — Wasm edge sync.</b> A local-first CRDT/SQLite-in-Wasm layer syncing at the
-      edge, so the app stays instant and offline while converging across devices.</li>
+      <li><b>Local-first.</b> The working copy is always in this browser (localStorage, IndexedDB
+      for attachments), so every view is instant and works offline.</li>
+      <li><b>Firebase (now).</b> Sign in with Google, Microsoft, or email (Firebase
+      Authentication). The team's workspace lives in <b>Cloud Firestore</b>; every change mirrors
+      up a moment later, and the security rules let only the owner and the people they add open it.
+      Previews use a separate dev project, so they never touch production data.</li>
+      <li><b>Next.</b> Attachments in Cloud Storage, and realtime updates instead of refresh-on-load.</li>
     </ol>` },
 
   { id:'deployment', group:'dev', title:'Deployment', icon:'compass', html:`
