@@ -7,7 +7,7 @@
 // online visit is never served stale JS after a deploy (this app ships new
 // builds hourly). The cache only kicks in when the network is unavailable,
 // which is exactly what "installable / offline-capable" needs here.
-const CACHE = 'jt-shell-v12';   // bumped: polecat-shell v0.5.4 (brand-color tiles)
+const CACHE = 'jt-shell-v13';   // bumped: Firebase sign-in + Tracker rename
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();

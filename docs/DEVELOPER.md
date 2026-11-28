@@ -1,11 +1,11 @@
-# JobTracker — Developer Documentation
+# Tracker — Developer Documentation
 
 This is the maintained developer reference. The same material is surfaced in-app
 under **Docs → Developer**. Keep this file and the in-app docs in sync.
 
 ## Architecture overview
 
-JobTracker is a **local-first single-page application** built with plain HTML,
+Tracker is a **local-first single-page application** built with plain HTML,
 CSS, and vanilla JavaScript (ES modules). There is **no build step**, no
 framework, and no runtime dependencies — the browser loads the modules directly.
 
@@ -71,7 +71,7 @@ fields…) plus app fields (`comments[]`, `attachments[]`, `milestones[]`,
 
 ## Import / export format
 
-- **Preferred JSON**: `Store.exportAll()` produces `{ format:'jobtracker.vN', … }`
+- **Preferred JSON**: `Store.exportAll()` produces `{ format:'tracker.vN', … }`
   — the full workspace. `Store.importAll(blob,{merge})` re-imports it (with
   migration). Round-trips losslessly except binary attachments.
 - **CSV / Excel**: `js/views/shared.js` exports `exportCSV/exportXLS/exportJSON`.
@@ -96,24 +96,21 @@ fields…) plus app fields (`comments[]`, `attachments[]`, `milestones[]`,
   are managed as data for assignment/attribution).
 - Concurrency is **last-write-wins** with a conflict warning when detected.
 
-## Future backend plan
+## Backend: Firebase
 
-1. **Local-first (now):** browser-only, IndexedDB for files.
-2. **API bridge:** settings-driven `fetch()` adapter to a lightweight REST server
-   (`GET/POST/PUT/DELETE`) over SQLite / PostgreSQL; graceful local fallback.
-3. **Backend-as-a-service:** Supabase / PocketBase for auth, role-based access,
-   and managed file storage buckets.
-4. **Edge sync:** WebAssembly database in-browser for offline caching that syncs
-   with the remote when online.
-
-The Settings → Configuration area already stores DB connection profiles and
-credentials locally in preparation; the intended first-connect behavior is to
-inspect the source and, if non-empty with the required tables, connect —
-otherwise offer to create the schema and optional seed data.
+The working copy stays local-first (`js/store.js`, synchronous, localStorage).
+When Firebase is on for the page (`js/firebase-config.js`: the live hosts),
+`js/auth.js` signs the person in (Google, Microsoft, or email + password) and
+`js/sync.js` mirrors the workspace to Cloud Firestore through
+`js/sources/firebase.js` (REST, the person's ID token on every call). Two
+projects: `tracker-dev` serves the `/dev/` and `/stage/` previews and
+`tracker-prod` serves production. Off everywhere else (a local serve, the
+smoke test), the app is local-only with the original invite-token gate.
+Setup, the security rules and the data layout are in `docs/FIREBASE.md`.
 
 ## Deployment notes (GitHub Pages + CNAME)
 
-- Hosted on **GitHub Pages**; `CNAME` sets `jobtracker.polecat.live`.
+- Hosted on **GitHub Pages**; `CNAME` sets `tracker.polecat.live`.
   `.nojekyll` disables Jekyll processing so `_`-prefixed paths serve as-is.
 - `.github/workflows/deploy.yml` publishes the repo root on every push to `main`.
 - `.github/workflows/self-improve.yml` runs Claude Code hourly to build the next

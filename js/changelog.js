@@ -16,6 +16,18 @@ import { initWhatsNew, hasUnseen } from '../vendor/polecat-shell/whatsnew.js';
 
 export const CHANGELOG = [
   {
+    v: null,
+    title: 'Tracker: sign in, and one shared workspace in Firebase',
+    kind: 'feature',
+    ts: '',
+    items: [
+      'JobTracker is now simply Tracker, everywhere in the app, the site and the docs, at its new address tracker.polecat.live.',
+      'Sign in with Google, Microsoft, or your email and password. Your team’s workspace now lives in Firebase and every change is saved and shared automatically; the owner adds teammates by email under Settings → Data source.',
+      'The old database options (Turso and the connection profiles) are gone; Firebase replaces them. Previews use a separate dev project, so they never touch real data.',
+      'Imports keep repeated job numbers as they are: the letter tells a job’s versions apart, so nothing is renumbered or skipped.',
+    ],
+  },
+  {
     v: 61,
     title: 'The release pipeline speaks plainly: dev, stage, main',
     kind: 'infra',

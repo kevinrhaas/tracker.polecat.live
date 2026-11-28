@@ -293,7 +293,7 @@ export function renderHome(view, ctx, params){
 
   // First-run / empty workspace: guide the user to create or import.
   if(!jobs.length){
-    const wrap = emptyHero('welcome', 'Welcome to JobTracker',
+    const wrap = emptyHero('welcome', 'Welcome to Tracker',
       'No jobs yet. Create your first project or import an existing export to bring your board to life.');
     wrap.append(
       el('div',{style:'display:flex;gap:10px;flex-wrap:wrap;justify-content:center'},[

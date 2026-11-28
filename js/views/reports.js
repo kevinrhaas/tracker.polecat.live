@@ -227,7 +227,7 @@ function xlsTable(title, headRow, rows){
 function exportReportXLS(rangeText, cur, breakdowns, months, monthCounts){
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">`+
     `<head><meta charset="utf-8"></head><body>`+
-    `<h2>JobTracker Report — ${xlsEsc(rangeText)}</h2>`+
+    `<h2>Tracker Report — ${xlsEsc(rangeText)}</h2>`+
     xlsTable('Summary', ['Metric','Value'], [
       ['Completed', cur.completed], ['Created', cur.created],
       ['On-time delivery %', cur.onTimePct.toFixed(1)], ['Avg cycle (days)', cur.avgCycle.toFixed(1)],
@@ -239,7 +239,7 @@ function exportReportXLS(rangeText, cur, breakdowns, months, monthCounts){
     xlsTable('By owner', ['Owner','Completed'], breakdowns.owner.map(r=>[r.label,r.count]))+
     xlsTable('Monthly trend', ['Month','Completed'], months.map((m,i)=>[monthLabel(m), monthCounts[i]]))+
     `</body></html>`;
-  const fname = 'jobtracker-report-'+rangeText.replace(/[^\w-]+/g,'-').toLowerCase()+'.xls';
+  const fname = 'tracker-report-'+rangeText.replace(/[^\w-]+/g,'-').toLowerCase()+'.xls';
   download(fname, html, 'application/vnd.ms-excel');
   toast('Report exported', { kind:'ok' });
 }
@@ -247,7 +247,7 @@ function exportReportXLS(rangeText, cur, breakdowns, months, monthCounts){
 function copySummary(rangeText, cur, breakdowns){
   const top = (rows)=> rows.slice(0,5).map(r=>`${r.label} (${r.count})`).join(', ') || 'n/a';
   const text = [
-    `JobTracker Report — ${rangeText}`,
+    `Tracker Report — ${rangeText}`,
     `Completed: ${cur.completed}`,
     `Created: ${cur.created}`,
     `On-time delivery: ${cur.onTimePct.toFixed(0)}%`,
@@ -388,7 +388,7 @@ export function renderReports(view, ctx, params){
     monthlyChart(shownMonths, monthCounts)));
 
   view.append(el('div',{class:'print-footer',
-    text:`JobTracker — printed ${new Date().toLocaleString('en-US',{timeZone:CT})} CT · ${rangeText}`}));
+    text:`Tracker — printed ${new Date().toLocaleString('en-US',{timeZone:CT})} CT · ${rangeText}`}));
 
   function render(){ view.innerHTML=''; renderReports(view, ctx, params); }
 }
