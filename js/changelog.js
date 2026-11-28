@@ -16,6 +16,16 @@ import { initWhatsNew, hasUnseen } from '../vendor/polecat-shell/whatsnew.js';
 
 export const CHANGELOG = [
   {
+    v: 63,
+    title: 'One Firebase project, and a refreshed website',
+    kind: 'improvement',
+    ts: '2026-11-28T03:51:03.864Z',
+    items: [
+      'Tracker now runs on one Firebase project, like the other apps: the live site and the previews keep their data apart inside it, and one sign-in works on both.',
+      'The tracker.polecat.live home page now describes Tracker as it is today: sign in with Google, Microsoft or email, one shared team workspace, and imports that keep repeated job numbers.',
+    ],
+  },
+  {
     v: 62,
     title: 'Tracker: sign in, and one shared workspace in Firebase',
     kind: 'feature',

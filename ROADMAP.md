@@ -46,7 +46,8 @@ delightful + accessible + mobile-friendly, Central Time everywhere.
       database profiles are removed. Sign-in (Google, Microsoft, email +
       password) with Firebase Authentication; the workspace in Cloud Firestore
       with per-row diff sync, owner-managed member emails, and security rules.
-      Two projects: tracker-dev (previews) and tracker-prod (production).
+      One project (later consolidated): production data in `workspaces`,
+      the previews' in `workspaces_dev`.
       See docs/FIREBASE.md.
 - [x] Import keeps repeated job numbers (the letter is the piece version);
       only exact repeats (same job #, letter and name) are flagged.

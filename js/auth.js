@@ -139,7 +139,7 @@ export function renderSignIn(root, { providers = FIREBASE.providers, stage = 'pr
     <div class="gate-logo">${icon('briefcase', 40)}</div>
     <h1 id="signin-title" tabindex="-1">Sign in to Tracker</h1>
     <p class="muted">The agency creative job console. Sign in to open your team's shared workspace.</p>`;
-  if(stage === 'dev') card.append(el('span', { class:'chip tiny signin-stage', text:'Dev project' }));
+  if(stage === 'dev') card.append(el('span', { class:'chip tiny signin-stage', text:'Dev data' }));
   const msg = el('p', { class:'gate-err signin-msg', role:'status', 'aria-live':'polite' });
   const btns = [];
   const mk = (cls, html, fn) => { const b = el('button', { type:'button', class:`btn signin-btn ${cls}`, html, onclick:fn }); btns.push(b); return b; };
