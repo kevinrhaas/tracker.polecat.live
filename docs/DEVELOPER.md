@@ -102,9 +102,9 @@ The working copy stays local-first (`js/store.js`, synchronous, localStorage).
 When Firebase is on for the page (`js/firebase-config.js`: the live hosts),
 `js/auth.js` signs the person in (Google, Microsoft, or email + password) and
 `js/sync.js` mirrors the workspace to Cloud Firestore through
-`js/sources/firebase.js` (REST, the person's ID token on every call). Two
-projects: `tracker-dev` serves the `/dev/` and `/stage/` previews and
-`tracker-prod` serves production. Off everywhere else (a local serve, the
+`js/sources/firebase.js` (REST, the person's ID token on every call). One
+project serves both environments: production reads and writes the
+`workspaces` collection, the `/dev/` and `/stage/` previews `workspaces_dev`. Off everywhere else (a local serve, the
 smoke test), the app is local-only with the original invite-token gate.
 Setup, the security rules and the data layout are in `docs/FIREBASE.md`.
 

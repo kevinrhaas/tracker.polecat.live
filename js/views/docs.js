@@ -379,7 +379,7 @@ function topics(){ return [
       <li><b>Firebase (now).</b> Sign in with Google, Microsoft, or email (Firebase
       Authentication). The team's workspace lives in <b>Cloud Firestore</b>; every change mirrors
       up a moment later, and the security rules let only the owner and the people they add open it.
-      Previews use a separate dev project, so they never touch production data.</li>
+      Previews keep their own dev data in the same project, so they never touch production workspaces.</li>
       <li><b>Next.</b> Attachments in Cloud Storage, and realtime updates instead of refresh-on-load.</li>
     </ol>` },
 
