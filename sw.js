@@ -7,7 +7,7 @@
 // online visit is never served stale JS after a deploy (this app ships new
 // builds hourly). The cache only kicks in when the network is unavailable,
 // which is exactly what "installable / offline-capable" needs here.
-const CACHE = 'jt-shell-v16';   // bumped: email invites
+const CACHE = 'jt-shell-v17';   // bumped: shared files in Cloud Storage
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();

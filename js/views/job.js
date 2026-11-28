@@ -15,7 +15,8 @@ import {
   avatarColor, initials, fmtDate, fmtDateTime, relTime, isoDate, download,
 } from '../../vendor/polecat-shell/ui.js';
 import { humanSize, attIcon, emptyBlock, attachmentHistoryNode, findSimilarJobs, confirmStatusChange, undoToast } from './shared.js';
-import { putBlob, getBlob, deleteBlob } from '../idb.js';
+import { putBlob, getBlob, deleteAttachmentBlobs } from '../idb.js';
+import { cloudFilesOn } from '../cloudfiles.js';
 import { openFocusMode } from './focus.js';
 
 // Attachment rules (shared by validation + the accept hint).
@@ -766,14 +767,15 @@ export function openJob(id, ctx={}){
   function attachmentsTab(){
     const s     = Store.settings();
     const maxMB = s.maxFileMB || 10;
-    const mock  = s.mockUploads !== false;      // default true
+    // In a shared cloud workspace files are always real, so the team can open them.
+    const mock  = s.mockUploads !== false && !cloudFilesOn();
     const wrap  = el('div');
 
     const dz = el('label',{class:'dropzone', tabindex:'0', role:'button', 'aria-label':'Upload files'});
     dz.append(
       el('div',{html:icon('upload',26)}),
       el('div',{text:'Drop files here or click to browse'}),
-      el('div',{class:'muted tiny', text:`PDF, images, Office docs, MP4/MOV · up to ${maxMB} MB`}),
+      el('div',{class:'muted tiny', text:`PDF, images, Office docs, MP4/MOV · up to ${maxMB} MB${cloudFilesOn() ? ' · shared with your workspace' : ''}`}),
     );
     const fi = el('input',{type:'file', multiple:'', style:'display:none', accept:ALLOWED.map(e=>'.'+e).join(',')});
     dz.append(fi);
@@ -812,8 +814,8 @@ export function openJob(id, ctx={}){
       if(added){ renderList(); flashSaved(); }
     }
     async function openAttachment(a){
-      const blob = await getBlob(a.id);
-      if(!blob){ toastFn('File not available',{kind:'err', body:'This browser no longer has the bytes for this file — only its metadata was kept.'}); return; }
+      const blob = await getBlob(a.id, a.ts);
+      if(!blob){ toastFn('File not available',{kind:'err', body:'No copy of this file was found here or in your workspace — only its details were kept.'}); return; }
       if(attIcon(a)==='image'){
         const url = URL.createObjectURL(blob);
         const dlg = modal({ title:a.name, icon:icon('image'), wide:true,
@@ -834,7 +836,7 @@ export function openJob(id, ctx={}){
         const ext = (f.name.split('.').pop()||'').toLowerCase();
         if(!ALLOWED.includes(ext)){ toastFn('Unsupported file',{kind:'err', body:`${f.name} — allowed: ${ALLOWED.join(', ')}`}); return; }
         if(f.size > maxMB*1024*1024){ toastFn('File too large',{kind:'err', body:`${f.name} exceeds ${maxMB} MB`}); return; }
-        const oldBlob = a.mock ? null : await getBlob(a.id);
+        const oldBlob = a.mock ? null : await getBlob(a.id, a.ts);
         const res = Store.addAttachmentVersion(id, a.id, { name:f.name, size:f.size, type:f.type||ext, mock, by:actor });
         if(!res) return;
         if(oldBlob) await putBlob(res.archived.blobId, oldBlob);
@@ -849,7 +851,7 @@ export function openJob(id, ctx={}){
       const body = attachmentHistoryNode(a, {
         onDownload: async (v)=>{
           const blob = await getBlob(v.blobId);
-          if(!blob){ toastFn('File not available',{kind:'err', body:"This browser no longer has this version's bytes."}); return; }
+          if(!blob){ toastFn('File not available',{kind:'err', body:"No copy of this version was found here or in your workspace."}); return; }
           download(v.name, blob, blob.type||v.type||'application/octet-stream');
         },
         onRestore: async (version)=>{
@@ -857,7 +859,7 @@ export function openJob(id, ctx={}){
           const ok = await confirmDialog({ title:'Restore this version?', message:`Make "${entry.name}" (v${version}) the current file? The file it replaces stays in history.`, okText:'Restore' });
           if(!ok) return;
           const restoredBlob = entry.mock ? null : await getBlob(entry.blobId);
-          const currentBlob = a.mock ? null : await getBlob(a.id);
+          const currentBlob = a.mock ? null : await getBlob(a.id, a.ts);
           const res = Store.restoreAttachmentVersion(id, a.id, version);
           if(!res) return;
           if(currentBlob) await putBlob(res.archivedCurrent.blobId, currentBlob);
@@ -901,7 +903,7 @@ export function openJob(id, ctx={}){
         Store.removeAttachment(id, a.id); job=Store.job(id); renderList();
         undoToast('Attachment removed', { body:a.name,
           onUndo: ()=>{ Store.addAttachment(id, snap); job=Store.job(id); renderList(); },
-          onExpire: ()=>deleteBlob(snap.id),
+          onExpire: ()=>deleteAttachmentBlobs(snap),
         });
       };
       return el('div',{class:'attach-row'},[
