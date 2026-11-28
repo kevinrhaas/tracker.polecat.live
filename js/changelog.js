@@ -16,10 +16,10 @@ import { initWhatsNew, hasUnseen } from '../vendor/polecat-shell/whatsnew.js';
 
 export const CHANGELOG = [
   {
-    v: null,
+    v: 62,
     title: 'Tracker: sign in, and one shared workspace in Firebase',
     kind: 'feature',
-    ts: '',
+    ts: '2026-11-28T03:03:44.943Z',
     items: [
       'JobTracker is now simply Tracker, everywhere in the app, the site and the docs, at its new address tracker.polecat.live.',
       'Sign in with Google, Microsoft, or your email and password. Your team’s workspace now lives in Firebase and every change is saved and shared automatically; the owner adds teammates by email under Settings → Data source.',
