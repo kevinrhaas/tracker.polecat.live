@@ -53,7 +53,10 @@ delightful + accessible + mobile-friendly, Central Time everywhere.
       sign-in link (email-link sign-in, 5/day on the free plan).
 - [x] Import keeps repeated job numbers (the letter is the piece version);
       only exact repeats (same job #, letter and name) are flagged.
-- [ ] Next: attachments in Cloud Storage; realtime listeners instead of
+- [x] Shared attachments: in a cloud workspace, files are stored in
+      Firebase Cloud Storage (members only) so the whole team can open them;
+      each browser keeps a cached copy. Needs the Blaze plan.
+- [ ] Next: realtime listeners instead of
       refresh-on-load; move the kiosk/intake form onto Firebase.
 
 ## 🎯 Next up (feature runs) — prioritized

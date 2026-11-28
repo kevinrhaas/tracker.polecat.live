@@ -32,6 +32,7 @@ import { buildNotifBell } from './notifications.js';
 import { initSync, connectCloud, syncState, onSync } from './sync.js';
 import { authMode, signInGate, currentAccount } from './auth.js';
 import { openConflictDialog } from './conflict.js';
+import { shareLocalFiles } from './idb.js';
 
 const TITLES = { home:'Dashboard', inventory:'Jobs', board:'Board', calendar:'Calendar', timeline:'Timeline', campaigns:'Campaigns', metrics:'Metrics', reports:'Reports', documents:'Documents', import:'Import', docs:'Documentation', admin:'Admin', settings:'Settings' };
 const RENDERERS = { home:renderHome, inventory:renderInventory, board:renderBoard, calendar:renderCalendar, timeline:renderTimeline, campaigns:renderCampaigns, metrics:renderMetrics, reports:renderReports, documents:renderDocuments, import:renderImport, docs:renderDocs, admin:renderAdmin, settings:renderSettings };
@@ -87,6 +88,19 @@ async function boot(){
     if(!gate.granted){ renderGate(gate.inviteError); return; }
     await initSync();
   }
+
+  // Shared files: upload any attachment bytes the workspace lacks (files from
+  // before sharing was on, uploads that failed offline). Cheap once caught
+  // up, so it runs when the workspace connects and when the network returns.
+  let _lastShare = 0;
+  const shareFiles = (force=false) => {
+    if(!force && Date.now() - _lastShare < 60000) return;
+    _lastShare = Date.now();
+    shareLocalFiles(Store.allAttachments()).catch(()=>{});
+  };
+  onSync(st => { if(st.status === 'connected') shareFiles(); });
+  window.addEventListener('online', () => shareFiles(true));
+  shareFiles(true);
 
   // deep-link: #job/<id-or-number> or #focus/<id-or-number>
   handleJobHash();

@@ -560,7 +560,7 @@ export function renderSettings(view, ctx, params={}){
       'Keep the audit trail + undo/redo. Turn off to save local storage space; existing history is preserved.',
       Store.settings().historyEnabled!==false, v=>Store.setSetting('historyEnabled', v));
     const mockRow = switchRow('Mock uploads',
-      'Store only file metadata (name / size / type), not the bytes. Turn off to keep real file bytes in this browser’s IndexedDB (see the Document Library) — still never included in exports.',
+      'Store only file metadata (name / size / type), not the bytes. Turn off to keep real file bytes in this browser’s IndexedDB (see the Document Library) — still never included in exports. In a shared cloud workspace with file sharing on, files are always stored so your team can open them.',
       Store.settings().mockUploads!==false, v=>Store.setSetting('mockUploads', v));
 
     const pageI = el('input',{type:'number', class:'input', style:'width:100px', min:'10', max:'500', step:'10', value:Store.settings().pageSize||50,

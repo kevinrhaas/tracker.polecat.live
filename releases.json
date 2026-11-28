@@ -1,5 +1,11 @@
 [
   {
+    "v": 65,
+    "title": "Invite teammates by email",
+    "date": "Aug 6, 2026, 7:15 PM CT",
+    "path": "/v/65/app/"
+  },
+  {
     "v": 64,
     "title": "The header says Tracker",
     "date": "Aug 6, 2026, 7:15 PM CT",
@@ -136,11 +142,5 @@
     "title": "Smart duplicate detection when naming a job",
     "date": "Jul 4, 2026, 11:45 AM CT",
     "path": "/v/34/app/"
-  },
-  {
-    "v": 33,
-    "title": "Calendar: an Agenda view for mobile",
-    "date": "Jul 4, 2026, 11:17 AM CT",
-    "path": "/v/33/app/"
   }
 ]
