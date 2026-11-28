@@ -17,7 +17,8 @@ import { startTour } from '../tour.js';
 import { APP_VERSION, LATEST, RELEASE, openWhatsNew } from '../changelog.js';
 import { syncState, pullNow, disconnect, currentConfig, workspaceInfo, switchWorkspace, availableWorkspaces } from '../sync.js';
 import { authMode, currentAccount, signOut, resendVerification, sendInvite, METHOD_LABEL } from '../auth.js';
-import { setMembers } from '../sources/firebase.js';
+import { setMembers, requestInvite, readInvite } from '../sources/firebase.js';
+import { FIREBASE } from '../firebase-config.js';
 
 // Which section / pick-list is open. Module-level so a global re-render
 // (triggered by a 'meta' change) restores the same spot.
@@ -753,7 +754,7 @@ export function renderSettings(view, ctx, params={}){
         ]));
       }
       blocks.push(block('Who has access', owner
-        ? 'Add a teammate’s email. They sign in to Tracker with Google, Microsoft, or that email, and land in this workspace. Tick the box (or use the envelope next to a name) to have Firebase email them an invite with a one-click sign-in link; the free plan sends 5 invites a day.'
+        ? 'Add a teammate’s email. They sign in to Tracker with Google, Microsoft, or that email, and land in this workspace. Tick the box (or use the envelope next to a name) to email them an invite with a one-click sign-in link.'
         : 'The owner manages who can open this workspace.', kids));
     }
     wrap.append(...blocks);
@@ -765,8 +766,26 @@ export function renderSettings(view, ctx, params={}){
     }
 
     async function invite(email){
-      try{ await sendInvite(email); toast(`Invite sent to ${email}`,{ body:'They get an email from Tracker with a link that signs them straight in.', kind:'ok' }); }
-      catch(e){ toast(`The invite email to ${email} was not sent`,{ body:e.message, kind:'err' }); }
+      const sent = () => toast(`Invite sent to ${email}`,{ body:'They get an email from Tracker with a link that signs them straight in.', kind:'ok' });
+      const failed = msg => toast(`The invite email to ${email} was not sent`,{ body:msg, kind:'err' });
+      if(!FIREBASE.mail?.function){
+        try{ await sendInvite(email); sent(); }catch(e){ failed(e.message); }
+        return;
+      }
+      // Tracker's mail function (firebase/functions) sends it; wait for its answer.
+      const cfg = currentConfig();
+      let id;
+      try{ id = await requestInvite(cfg, { email, uid:account.uid, path:location.pathname }); }
+      catch(e){ failed(e.message); return; }
+      toast(`Sending an invite to ${email}…`,{ ms:2500 });
+      for(let i = 0; i < 12; i++){
+        await new Promise(r => setTimeout(r, i < 4 ? 1500 : 2500));
+        let r = {};
+        try{ r = await readInvite(cfg, id); }catch{ /* try again */ }
+        if(r.status === 'sent'){ sent(); return; }
+        if(r.status === 'failed'){ failed(r.error || 'The mail service said no. Try again in a moment.'); return; }
+      }
+      toast(`The invite to ${email} is on its way`,{ body:'Tracker has not heard back yet. If it does not arrive in a few minutes, send it again with the envelope.', kind:'info', ms:6000 });
     }
 
     async function openSwitch(){

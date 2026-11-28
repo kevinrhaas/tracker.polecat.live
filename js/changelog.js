@@ -16,6 +16,16 @@ import { initWhatsNew, hasUnseen } from '../vendor/polecat-shell/whatsnew.js';
 
 export const CHANGELOG = [
   {
+    v: null,
+    title: 'Invites come from Tracker',
+    kind: 'improvement',
+    ts: '',
+    items: [
+      'Invite emails now come from Tracker (noreply@mail.tracker.polecat.live) and say who invited them to which workspace. Replies go to you.',
+      'After you send an invite, Tracker tells you whether the email actually went out.',
+    ],
+  },
+  {
     v: 66,
     title: 'Share files with your team',
     kind: 'feature',
