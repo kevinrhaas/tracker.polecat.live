@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------
 // auth.js — sign-in with Firebase Authentication: Google, Microsoft, and
-// email + password. Ported from 4D Chicago's js/sign-in.js (kevinrhaas/chicago)
+// email + password, plus email invites (sendInvite). Ported from 4D Chicago's js/sign-in.js (kevinrhaas/chicago)
 // and fitted to Tracker's gate card.
 //
 // signInGate() runs once at boot, before the workspace loads:
@@ -77,6 +77,9 @@ export const AUTH_ERRORS = {
   'auth/weak-password': 'Use a password of at least 6 characters.',
   'auth/invalid-email': 'That email does not look right.',
   'auth/too-many-requests': 'Too many tries. Wait a minute, or reset your password.',
+  'auth/quota-exceeded': 'Today’s invite emails are used up (the free Firebase plan sends 5 a day). Try again tomorrow, or tell them to sign in at tracker.polecat.live.',
+  'auth/invalid-action-code': 'That invite link has expired or was already used. Sign in below, or ask for a new invite.',
+  'auth/expired-action-code': 'That invite link has expired. Sign in below, or ask for a new invite.',
 };
 const said = (err, fallback) => new Error(AUTH_ERRORS[err?.code] || fallback);
 
@@ -114,6 +117,29 @@ export async function signOut({ reload = true } = {}){
   if(reload) location.reload();
 }
 
+/**
+ * Email an invite to a teammate. Firebase Authentication sends it (an email
+ * sign-in link, from the project's own noreply address): no mail app and no
+ * other service. The link opens /app/ and signs them straight in with that
+ * address, already verified, so they land in the workspace that lists them.
+ * The free Spark plan allows 5 of these emails a day for the whole project
+ * (docs/FIREBASE.md); past that it throws 'auth/quota-exceeded'.
+ */
+export async function sendInvite(email){
+  if(!_fb) throw new Error('Sign in first.');
+  const to = String(email || '').trim().toLowerCase();
+  if(!validEmail(to)) throw new Error('That email does not look right.');
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set('invite', to);
+  try{
+    await _fb.authMod.sendSignInLinkToEmail(_fb.auth, to, { url: url.href, handleCodeInApp: true });
+  }catch(err){
+    console.warn('[Tracker] invite', err?.code, err);
+    throw said(err, 'The invite email could not be sent.');
+  }
+  return true;
+}
+
 /** Re-send the verification email to a password account. */
 export async function resendVerification(){
   const u = _fb?.auth?.currentUser;
@@ -130,7 +156,7 @@ const MICROSOFT_LOGO = '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" h
  * string (say it, stay), or throw an Error whose message is shown.
  * Exported so the smoke test and a preview can draw it without Firebase.
  */
-export function renderSignIn(root, { providers = FIREBASE.providers, stage = 'prod', handlers, failed = false }){
+export function renderSignIn(root, { providers = FIREBASE.providers, stage = 'prod', handlers, failed = false, notice = '' }){
   const has = p => providers.includes(p);
   root.innerHTML = '';
   const gate = el('div', { class:'gate' });
@@ -201,6 +227,7 @@ export function renderSignIn(root, { providers = FIREBASE.providers, stage = 'pr
       card.append(divider, form);
     }
     card.append(msg);
+    if(notice) say(notice);
   }
   card.append(el('a', { class:'link tiny', href:'/', text:'← Back to the Tracker home page' }));
   gate.append(card); root.append(gate);
@@ -210,7 +237,8 @@ export function renderSignIn(root, { providers = FIREBASE.providers, stage = 'pr
 
 /**
  * The gate. Resolves { how, account } once the person may enter. `how` is
- * 'off', 'robot', 'returning', 'google', 'microsoft', 'password' or 'offline'.
+ * 'off', 'robot', 'returning', 'invite', 'google', 'microsoft', 'password' or
+ * 'offline'.
  * Never rejects.
  */
 export async function signInGate(root = document.getElementById('app')){
@@ -229,6 +257,33 @@ export async function signInGate(root = document.getElementById('app')){
     return { how };
   }
   const { auth, authMod } = fb;
+
+  // An invite link (sendInvite): sign in with the address it was sent to.
+  let notice = '';
+  if(authMod.isSignInWithEmailLink(auth, location.href)){
+    const here = new URL(location.href);
+    const invited = (here.searchParams.get('invite') || '').trim().toLowerCase();
+    const clean = () => { try{ history.replaceState(null, '', here.pathname + here.hash); }catch{ /* keep it */ } };
+    if(auth.currentUser && (auth.currentUser.email || '').toLowerCase() === invited){
+      clean();
+    } else if(validEmail(invited)){
+      try{
+        if(auth.currentUser) await authMod.signOut(auth);
+        await authMod.signInWithEmailLink(auth, invited, location.href);
+        clean();
+        _account = accountOf(auth.currentUser);
+        return { how:'invite', account:_account };
+      }catch(err){
+        console.warn('[Tracker] invite link', err?.code, err);
+        clean();
+        notice = (AUTH_ERRORS[err?.code]) || 'That invite link did not work. Sign in below, or ask for a new invite.';
+      }
+    } else {
+      clean();
+      notice = 'That invite link is incomplete. Sign in below with the email it was sent to.';
+    }
+  }
+
   if(auth.currentUser){
     _account = accountOf(auth.currentUser);
     return { how:'returning', account:_account };
@@ -247,7 +302,7 @@ export async function signInGate(root = document.getElementById('app')){
     }
   };
 
-  const how = await renderSignIn(root, { stage, handlers:{
+  const how = await renderSignIn(root, { stage, notice, handlers:{
     google: () => {
       const p = new authMod.GoogleAuthProvider();
       p.setCustomParameters({ prompt:'select_account' });
