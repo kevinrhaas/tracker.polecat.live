@@ -16,7 +16,7 @@ import { PALETTES, MODES, getTheme, setTheme, setReduceMotion } from '../../vend
 import { startTour } from '../tour.js';
 import { APP_VERSION, LATEST, RELEASE, openWhatsNew } from '../changelog.js';
 import { syncState, pullNow, disconnect, currentConfig, workspaceInfo, switchWorkspace, availableWorkspaces } from '../sync.js';
-import { authMode, currentAccount, signOut, resendVerification, METHOD_LABEL } from '../auth.js';
+import { authMode, currentAccount, signOut, resendVerification, sendInvite, METHOD_LABEL } from '../auth.js';
 import { setMembers } from '../sources/firebase.js';
 
 // Which section / pick-list is open. Module-level so a global re-render
@@ -729,7 +729,10 @@ export function renderSettings(view, ctx, params={}){
       (info.members||[]).forEach(m=>{
         list.append(el('div',{class:'meta-item'},[
           el('div',{class:'grow'},[ el('div',{style:'font-weight:600', text:m}), el('div',{class:'tiny muted', text:'Member'}) ]),
-          owner ? el('div',{class:'mi-btns'},[ el('button',{class:'btn icon sm danger', html:icon('trash',15), title:'Remove', 'aria-label':`Remove ${m}`,
+          owner ? el('div',{class:'mi-btns'},[
+            el('button',{class:'btn icon sm', html:icon('email',15), title:'Email an invite', 'aria-label':`Email an invite to ${m}`,
+              onclick:()=>invite(m)}),
+            el('button',{class:'btn icon sm danger', html:icon('trash',15), title:'Remove', 'aria-label':`Remove ${m}`,
             onclick:async()=>{ if(await confirmDialog({ title:'Remove access?', message:`${m} will no longer be able to open this workspace.`, okText:'Remove', danger:true })){
               await saveMembers((info.members||[]).filter(x=>x!==m)); } }}) ]) : null,
         ]));
@@ -737,22 +740,33 @@ export function renderSettings(view, ctx, params={}){
       const kids = [list];
       if(owner){
         const emailI = el('input',{class:'input', type:'email', placeholder:'teammate@agency.com', 'aria-label':'Teammate email'});
-        kids.push(el('form',{class:'field-row', style:'margin-top:14px', onsubmit:async e=>{
+        const sendI = el('input',{type:'checkbox', checked:'', 'aria-label':'Email them an invite'});
+        kids.push(el('form',{style:'margin-top:14px', onsubmit:async e=>{
           e.preventDefault(); const v=emailI.value.trim().toLowerCase();
           if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){ toast('That email does not look right',{kind:'err'}); return; }
-          await saveMembers([...(info.members||[]), v]);
-        }},[ emailI, el('button',{class:'btn primary', type:'submit', html:icon('plus',15)+' Give access'}) ]));
+          const ok = await saveMembers([...(info.members||[]), v], { quiet: sendI.checked });
+          if(ok && sendI.checked) await invite(v);
+        }},[
+          el('div',{class:'field-row'},[ emailI, el('button',{class:'btn primary', type:'submit', html:icon('plus',15)+' Give access'}) ]),
+          el('label',{class:'tiny', style:'display:flex;gap:8px;align-items:center;margin-top:8px;cursor:pointer'},[ sendI,
+            el('span',{text:'Email them an invite with a sign-in link'}) ]),
+        ]));
       }
       blocks.push(block('Who has access', owner
-        ? 'Add a teammate’s email. They sign in to Tracker with Google, Microsoft, or that email, and land in this workspace.'
+        ? 'Add a teammate’s email. They sign in to Tracker with Google, Microsoft, or that email, and land in this workspace. Tick the box (or use the envelope next to a name) to have Firebase email them an invite with a one-click sign-in link; the free plan sends 5 invites a day.'
         : 'The owner manages who can open this workspace.', kids));
     }
     wrap.append(...blocks);
     return [wrap];
 
-    async function saveMembers(next){
-      try{ await setMembers(currentConfig(), next); await pullNow(); toast('Access updated',{kind:'ok'}); mount(); }
-      catch(e){ toast('Could not update access',{ body:e.message, kind:'err' }); }
+    async function saveMembers(next, { quiet = false } = {}){
+      try{ await setMembers(currentConfig(), next); await pullNow(); if(!quiet) toast('Access updated',{kind:'ok'}); mount(); return true; }
+      catch(e){ toast('Could not update access',{ body:e.message, kind:'err' }); return false; }
+    }
+
+    async function invite(email){
+      try{ await sendInvite(email); toast(`Invite sent to ${email}`,{ body:'They get an email from Tracker with a link that signs them straight in.', kind:'ok' }); }
+      catch(e){ toast(`The invite email to ${email} was not sent`,{ body:e.message, kind:'err' }); }
     }
 
     async function openSwitch(){
