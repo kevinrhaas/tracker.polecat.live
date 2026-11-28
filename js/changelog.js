@@ -16,6 +16,16 @@ import { initWhatsNew, hasUnseen } from '../vendor/polecat-shell/whatsnew.js';
 
 export const CHANGELOG = [
   {
+    v: 65,
+    title: 'Invite teammates by email',
+    kind: 'feature',
+    ts: '2026-11-28T11:30:25.224Z',
+    items: [
+      'When you give someone access (Settings → Data source → Who has access), tick “Email them an invite” and Tracker emails them a link that signs them straight in to your workspace. No mail app needed: Firebase sends it.',
+      'The envelope next to each member sends the invite again.',
+    ],
+  },
+  {
     v: 64,
     title: 'The header says Tracker',
     kind: 'polish',

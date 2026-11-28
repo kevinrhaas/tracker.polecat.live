@@ -47,6 +47,18 @@ consolidated.)
   first sign-in from what is already in the browser. Before a shared workspace
   replaces jobs that only ever lived in this browser, it asks, and offers a
   backup download.
+- **Invites**: when the owner adds an email (Settings → Data source → Who
+  has access), the box **Email them an invite** (on by default) has Firebase
+  Authentication send that address a sign-in link (`sendInvite()` in
+  `js/auth.js`, Firebase's email-link sign-in). The email comes from the
+  project's own `noreply@tracker-prod-73a87.firebaseapp.com`; there is no mail
+  app or other service involved. Clicking the link opens `/app/?invite=…`,
+  signs them in with that address (already verified) and drops them into the
+  workspace. The envelope next to a member sends it again. The free Spark
+  plan allows **5 invite emails a day** for the whole project (dev and prod
+  together); adding a billing account (Blaze) raises that to 25,000, still
+  free at this volume. Past the limit the app says so, and the person can
+  simply sign in at tracker.polecat.live.
 - **Sync** stays a write-through mirror: the app reads and writes its local
   copy; a moment after each change, only the rows that changed are written to
   Firestore (`js/sources/firebase.js`). The revision stamp on the workspace
@@ -77,8 +89,9 @@ browser (IndexedDB), as before; only their metadata syncs.
 
 1. <https://console.firebase.google.com> → **Create a project** (`tracker`). Gemini and Google Analytics are not needed.
 2. **Authentication → Get started → Sign-in method**: enable **Email/Password**
-   (leave "Email link" off), **Google** (support email: the owner's), and
-   **Microsoft** (below).
+   and its **Email link (passwordless sign-in)** (the invites use it), **Google** (support email: the owner's), and
+   **Microsoft** (below). Under **Settings → Public-facing name** put `Tracker`:
+   the invite email's subject and sender name use it.
 3. **Authentication → Settings → Authorised domains → Add domain**:
    `jobtracker.polecat.live` and `tracker.polecat.live`.
 4. **Firestore Database → Create database**: Standard edition, location
