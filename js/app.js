@@ -77,7 +77,7 @@ async function boot(){
     // failure leaves the app usable on the local copy (see sync.js).
     const signed = await signInGate($('#app'));
     if(signed.account){
-      await connectCloud({ account:signed.account, projectId:firebase.project.projectId, confirmReplace });
+      await connectCloud({ account:signed.account, projectId:firebase.project.projectId, collection:firebase.collection, confirmReplace });
     } else {
       await initSync();
     }

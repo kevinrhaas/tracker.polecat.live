@@ -698,7 +698,7 @@ export function renderSettings(view, ctx, params={}){
     } else {
       body.append(el('p',{},[ document.createTextNode('Signed in as '), el('b',{text:account.email||account.name||'you'}),
         document.createTextNode(` with ${METHOD_LABEL[account.method]||account.method}.`),
-        mode.stage==='dev' ? el('span',{class:'chip tiny', style:'margin-left:8px', text:'Dev project'}) : null ]));
+        mode.stage==='dev' ? el('span',{class:'chip tiny', style:'margin-left:8px', text:'Dev data'}) : null ]));
       if(account.method==='password' && !account.verified){
         body.append(callout(el('span',{},[
           document.createTextNode('Verify your email to open workspaces other people share with you. '),

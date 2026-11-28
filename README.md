@@ -97,8 +97,9 @@ reference/            Source material + the real sample export (importable)
    IndexedDB for files), so every view is instant and works offline.
 2. **Firebase (now)** — sign in with Google, Microsoft, or email (Firebase
    Authentication); the team's workspace lives in Cloud Firestore and every
-   change mirrors up automatically. Two projects: `tracker-dev` for the
-   `/dev/` and `/stage/` previews, `tracker-prod` for production. Setup,
+   change mirrors up automatically. One Firebase project for both environments: production's
+   workspaces in `workspaces`, the `/dev/` and `/stage/` previews' in
+   `workspaces_dev`. Setup,
    security rules and the data layout: [docs/FIREBASE.md](docs/FIREBASE.md).
 3. **Next** — file attachments in Cloud Storage, realtime updates.
 
