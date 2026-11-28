@@ -27,7 +27,8 @@ and the old `jobtracker.polecat.live`). Anywhere else, and under automation
 local-only app with the original invite-token gate. On localhost,
 `?firebase=dev` turns it on against the dev data for a try-out.
 
-The project is on the free Spark plan. (Until 2026-11-28 the previews had a
+The project is on the Blaze plan (since 2026-11-28, for Cloud Storage and the
+mail function). (Until 2026-11-28 the previews had a
 project of their own, `tracker-dev-ace7e`; it was deleted when the two were
 consolidated.)
 
@@ -48,17 +49,17 @@ consolidated.)
   replaces jobs that only ever lived in this browser, it asks, and offers a
   backup download.
 - **Invites**: when the owner adds an email (Settings → Data source → Who
-  has access), the box **Email them an invite** (on by default) has Firebase
-  Authentication send that address a sign-in link (`sendInvite()` in
-  `js/auth.js`, Firebase's email-link sign-in). The email comes from the
-  project's own `noreply@tracker-prod-73a87.firebaseapp.com`; there is no mail
-  app or other service involved. Clicking the link opens `/app/?invite=…`,
+  has access), the box **Email them an invite** (on by default) emails that
+  address a link that signs them in. Tracker's mail function sends it (see
+  **Email** below): Settings writes `invites/<id>` under the workspace, the
+  function checks the owner asked and the address is on the member list, makes
+  the sign-in link and sends "<owner> invited you to <workspace> on Tracker".
+  The toast says whether it went. Clicking the link opens `/app/?invite=…`,
   signs them in with that address (already verified) and drops them into the
-  workspace. The envelope next to a member sends it again. The free Spark
-  plan allows **5 invite emails a day** for the whole project (dev and prod
-  together); adding a billing account (Blaze) raises that to 25,000, still
-  free at this volume. Past the limit the app says so, and the person can
-  simply sign in at tracker.polecat.live.
+  workspace. The envelope next to a member sends it again (at most 3 to one
+  person in 10 minutes). With the function switched off, Firebase
+  Authentication sends its own plain sign-in email instead (`sendInvite()` in
+  `js/auth.js`).
 - **Sync** stays a write-through mirror: the app reads and writes its local
   copy; a moment after each change, only the rows that changed are written to
   Firestore (`js/sources/firebase.js`). The revision stamp on the workspace
@@ -68,6 +69,52 @@ consolidated.)
   Who has access. They sign in with Google, Microsoft, or that email and land
   in the workspace. Settings → Data source → Switch workspace moves between
   the ones a person can open.
+
+## Email
+
+Every email Tracker sends comes from **Tracker
+<noreply@mail.tracker.polecat.live>**. It is the same approach as the family
+albums (kevinrhaas/custom, `memories/FIREBASE.md` § Album mail): no FormSubmit,
+no mail app.
+
+- **Invites** go through [Resend](https://resend.com) from a Cloud Function
+  (2nd gen, `us-central1`, codebase `tracker`) in `firebase/functions/`:
+  `trackerInvite` on a new `workspaces/<wid>/invites/<id>`, and
+  `trackerInviteDev` on `workspaces_dev/…` for the previews. The page writes
+  `email, uid, path, at`; the function re-checks, sends, and writes back
+  `status: sent|failed`, `error`, `doneAt`. Only the owner can create or read
+  them (`firebase/firestore.rules`). The words are in
+  `firebase/functions/mail.js`; `node --test .github/test-mail.mjs` checks them.
+- **Password reset and email verification** stay with Firebase
+  Authentication (its built-in templates), sent from the same domain once it
+  is set as the custom domain below. The default
+  `noreply@tracker-prod-73a87.firebaseapp.com` sender is the one Yahoo and AOL
+  hold or drop.
+
+`mail.tracker.polecat.live` is a sending name only, never a web page (the
+site's `tracker.polecat.live` is a CNAME to GitHub Pages, which cannot carry
+the mail records). Setting it up, once:
+
+1. **Resend** (the account the albums use; the free plan allows 3 domains,
+   3,000 emails a month, 100 a day): Domains → Add domain →
+   `mail.tracker.polecat.live`, and add the records it lists (a DKIM TXT
+   `resend._domainkey.mail.tracker` and the `send.mail.tracker` return-path
+   records) at GoDaddy under polecat.live. Then API Keys → create one with
+   **Sending access** for that domain only.
+2. **Firebase Authentication → Templates → (any template) → Customise
+   domain** → `mail.tracker.polecat.live`, add the TXT and CNAME records it
+   lists at GoDaddy, and Verify. Set each template's sender name to
+   `Tracker` and the reply-to as you like.
+3. From `firebase/`, with the Firebase CLI signed in as the project owner:
+
+       firebase functions:secrets:set RESEND_API_KEY     # paste the key; once
+       firebase deploy --only functions:tracker,firestore:rules
+
+4. Set `mail: { function: true }` in `js/firebase-config.js` and ship it
+   through the pipeline. Until then invites use Firebase's own email.
+
+Cost: the functions run only when an invite is sent, well inside the Blaze
+plan's free tier; Resend's free plan covers the volume.
 
 ## Data layout
 
@@ -106,7 +153,7 @@ workspace connects or the network returns. `FIREBASE.storage.enabled` in
 2. **Authentication → Get started → Sign-in method**: enable **Email/Password**
    and its **Email link (passwordless sign-in)** (the invites use it), **Google** (support email: the owner's), and
    **Microsoft** (below). Under **Settings → Public-facing name** put `Tracker`:
-   the invite email's subject and sender name use it.
+   Firebase's own emails (reset, verification) use it.
 3. **Authentication → Settings → Authorised domains → Add domain**:
    `jobtracker.polecat.live` and `tracker.polecat.live`.
 4. **Firestore Database → Create database**: Standard edition, location
@@ -135,53 +182,12 @@ One Azure app registration ("Tracker") serves the project.
 
 ## Firestore rules
 
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    // An email is trusted for sharing only when the provider verified it
-    // (Google and Microsoft do; a password account once its link is clicked).
-    function verifiedEmail() {
-      return signedIn() && request.auth.token.email != null
-        && request.auth.token.email_verified == true;
-    }
-    function isMember(ws) {
-      return signedIn() && (ws.owner == request.auth.uid
-        || (verifiedEmail() && request.auth.token.email.lower() in ws.members));
-    }
-    function wsFields(d) {
-      return d.keys().hasOnly(['owner', 'ownerEmail', 'members', 'name', 'app', 'schemaVersion',
-          'rev', 'writer', 'updatedAt', 'meta', 'settings', 'workspace'])
-        && d.owner is string && d.ownerEmail is string && d.ownerEmail.size() <= 254
-        && d.members is list && d.members.size() <= 100
-        && d.name is string && d.name.size() <= 120;
-    }
-    // Production's workspaces and the previews' (workspaces_dev): the same rules.
-    match /{coll}/{wid} {
-      // Your own (perhaps not yet created) workspace, or one you belong to.
-      allow get: if coll in ['workspaces', 'workspaces_dev']
-        && ((resource == null && signedIn() && wid == request.auth.uid) || isMember(resource.data));
-      allow list: if coll in ['workspaces', 'workspaces_dev'] && isMember(resource.data);
-      // Each person may create exactly one workspace of their own, at their uid.
-      allow create: if coll in ['workspaces', 'workspaces_dev'] && signedIn() && wid == request.auth.uid
-        && request.resource.data.owner == request.auth.uid
-        && wsFields(request.resource.data);
-      // Members save; only the owner changes the owner or the member list.
-      allow update: if coll in ['workspaces', 'workspaces_dev'] && isMember(resource.data) && wsFields(request.resource.data)
-        && request.resource.data.owner == resource.data.owner
-        && (resource.data.owner == request.auth.uid
-            || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['members', 'ownerEmail']));
-      allow delete: if coll in ['workspaces', 'workspaces_dev'] && signedIn() && resource.data.owner == request.auth.uid;
-
-      match /{table}/{rowId} {
-        allow read, write: if coll in ['workspaces', 'workspaces_dev'] && table in ['jobs', 'savedViews', 'campaigns', 'dashboards']
-          && isMember(get(/databases/$(database)/documents/$(coll)/$(wid)).data);
-      }
-    }
-  }
-}
-```
+The rules live in [`firebase/firestore.rules`](../firebase/firestore.rules):
+deploy them from `firebase/` with `firebase deploy --only firestore:rules`, or
+paste the file into **Firestore → Rules** and **Publish**. In short: a
+workspace is readable by its owner and the verified emails on its member
+list; members save; only the owner changes who the members are; only the
+owner may ask for an invite email, and only to someone already on the list.
 
 ## Cloud Storage rules
 

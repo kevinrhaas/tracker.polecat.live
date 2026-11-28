@@ -177,6 +177,31 @@ export async function setMembers(cfg, emails){
   return clean;
 }
 
+/**
+ * Owner only: ask the mail function (firebase/functions) to email `email` an
+ * invite to this workspace, opening the app at `path`. The rules allow it only
+ * for someone already on the member list; returns the request's id.
+ */
+export async function requestInvite(cfg, { email, uid, path = '/app/' }){
+  const id = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  await commit(cfg, [{
+    update: { name: docName(cfg.projectId, `${coll(cfg)}/${cfg.workspaceId}/invites/${id}`), fields: {
+      email: str(String(email || '').trim().toLowerCase()), uid: str(uid), path: str(String(path).slice(0, 40)),
+    } },
+    updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+    currentDocument: { exists: false },
+  }]);
+  return id;
+}
+
+/** What the mail function did with an invite request: { status, error } or {} while it works. */
+export async function readInvite(cfg, id){
+  const r = await call(cfg, `/${coll(cfg)}/${encodeURIComponent(cfg.workspaceId)}/invites/${encodeURIComponent(id)}`);
+  if(r.notFound) return {};
+  const f = fromFields(r.fields);
+  return { status: f.status || '', error: f.error || '' };
+}
+
 /** Owner only: rename the workspace. */
 export async function renameWorkspace(cfg, name){
   await commit(cfg, [{

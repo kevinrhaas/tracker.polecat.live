@@ -34,6 +34,8 @@ jobs:
           node-version: '22'
       - name: Syntax validation (shared with Guard main)
         run: node .github/validate.mjs
+      - name: Email wording and links (firebase/functions/mail.js)
+        run: node --test .github/test-mail.mjs
       - name: Install Playwright (Chromium + WebKit)
         run: |
           npm install playwright --no-save --silent
