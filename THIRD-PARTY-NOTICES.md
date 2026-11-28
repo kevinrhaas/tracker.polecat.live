@@ -1,4 +1,4 @@
-# Third-party notices — Tracker (jobtracker.polecat.live)
+# Third-party notices — Tracker (tracker.polecat.live)
 
 Tracker is open source under the **GPL-3.0** license and is built as a
 static, no-build-step web app. It bundles **no third-party runtime

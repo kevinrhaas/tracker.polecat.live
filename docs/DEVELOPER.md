@@ -110,7 +110,7 @@ Setup, the security rules and the data layout are in `docs/FIREBASE.md`.
 
 ## Deployment notes (GitHub Pages + CNAME)
 
-- Hosted on **GitHub Pages**; `CNAME` sets `jobtracker.polecat.live`.
+- Hosted on **GitHub Pages**; `CNAME` sets `tracker.polecat.live`.
   `.nojekyll` disables Jekyll processing so `_`-prefixed paths serve as-is.
 - `.github/workflows/deploy.yml` publishes the repo root on every push to `main`.
 - `.github/workflows/self-improve.yml` runs Claude Code hourly to build the next

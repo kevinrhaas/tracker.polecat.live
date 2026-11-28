@@ -13,7 +13,7 @@ workspace in **Cloud Firestore**. The pattern follows 4D Chicago's sign-in
 
 `firebaseMode()` in `js/firebase-config.js` picks the project from the path, so
 a preview never reads or writes production data. Firebase runs only on the
-hosts in `FIREBASE.hosts` (`jobtracker.polecat.live`, `tracker.polecat.live`).
+hosts in `FIREBASE.hosts` (`tracker.polecat.live`, and the old `jobtracker.polecat.live`).
 Anywhere else, and under automation (`navigator.webdriver`: the smoke test),
 it stays off and the app is the local-only app with the original invite-token
 gate. On localhost, `?firebase=dev` turns the dev project on for a try-out.

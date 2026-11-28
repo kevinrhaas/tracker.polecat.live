@@ -391,7 +391,7 @@ function renderGate(errMsg){
   const ta=el('textarea',{class:'input', rows:'3', placeholder:'Paste access or admin token…', spellcheck:'false'});
   const err=el('div',{class:'gate-err'+(errMsg?'':' hide'), text:errMsg?`That token is ${errMsg}.`:''});
   const btn=el('button',{class:'btn primary', style:'width:100%', html:`${icon('shield')} Unlock`, onclick:enter});
-  const back=el('a',{class:'link tiny', href:'/', text:'← Back to jobtracker.polecat.live'});
+  const back=el('a',{class:'link tiny', href:'/', text:'← Back to tracker.polecat.live'});
   card.append(ta, err, btn, back);
   g.append(card); app.append(g);
   async function enter(){

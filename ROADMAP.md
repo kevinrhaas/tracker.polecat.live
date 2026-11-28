@@ -40,9 +40,8 @@ delightful + accessible + mobile-friendly, Central Time everywhere.
 
 ## ✅ Shipped: Firebase sign-in and shared workspace
 
-- [x] Renamed JobTracker to **Tracker** across the app, site and docs (the
-      domain stays jobtracker.polecat.live for now; the fleet id stays
-      `jobtracker`).
+- [x] Renamed JobTracker to **Tracker** across the app, site and docs, and
+      moved the site to tracker.polecat.live (the fleet id stays `jobtracker`).
 - [x] **Firebase replaces every other remote option.** Turso and the stub
       database profiles are removed. Sign-in (Google, Microsoft, email +
       password) with Firebase Authentication; the workspace in Cloud Firestore

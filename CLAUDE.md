@@ -1,4 +1,4 @@
-# jobtracker.polecat.live — agent guide
+# tracker.polecat.live — agent guide
 
 Tracker, the agency creative job console. Local-first, vanilla HTML/JS/CSS
 single-page app (no framework, no build step, ES modules) on GitHub Pages.

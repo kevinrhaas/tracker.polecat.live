@@ -3,7 +3,7 @@
 You are Claude Code improving **Tracker**, the agency creative job
 console. It is a local-first, vanilla HTML/JS/CSS single-page app (no framework,
 no build step, ES modules) deployed to GitHub Pages at
-`jobtracker.polecat.live`. The marketing site is at the repo root (`index.html`)
+`tracker.polecat.live`. The marketing site is at the repo root (`index.html`)
 and the app is under `/app/` (loads `js/app.js`).
 
 Read `ROADMAP.md`, `README.md`, and the in-app Docs (`js/views/docs.js`) to

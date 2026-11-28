@@ -386,7 +386,7 @@ function topics(){ return [
   { id:'deployment', group:'dev', title:'Deployment', icon:'compass', html:`
     <h2>Deployment</h2>
     <p>The app is a static site served from <b>GitHub Pages</b> at
-    <span class="mono">jobtracker.polecat.live</span> (set via the <span class="mono">CNAME</span>
+    <span class="mono">tracker.polecat.live</span> (set via the <span class="mono">CNAME</span>
     file). Because there's no build step, deploys are just the files.</p>
     <h3>GitHub Actions</h3>
     <ul>

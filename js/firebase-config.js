@@ -20,7 +20,7 @@
 
 export const FIREBASE = {
   enabled: true,
-  hosts: ['jobtracker.polecat.live', 'tracker.polecat.live'],
+  hosts: ['tracker.polecat.live', 'jobtracker.polecat.live'],
   // The ways in, each also switched on in the console (Authentication →
   // Sign-in method). 'google' and 'microsoft' are the big buttons; 'password'
   // (email + password, with reset and verification) sits under them.

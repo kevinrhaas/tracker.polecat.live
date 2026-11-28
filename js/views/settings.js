@@ -691,7 +691,7 @@ export function renderSettings(view, ctx, params={}){
 
     const body = el('div',{style:'margin-top:12px'});
     if(mode.mode!=='on'){
-      body.append(el('p',{class:'muted', text:'Your workspace is stored only in this browser. Sign-in and the shared Firebase workspace run on the live site (jobtracker.polecat.live); this copy of the app is local-only.'}));
+      body.append(el('p',{class:'muted', text:'Your workspace is stored only in this browser. Sign-in and the shared Firebase workspace run on the live site (tracker.polecat.live); this copy of the app is local-only.'}));
     } else if(!account){
       body.append(el('p',{class:'muted', text:'You chose to work offline, so this workspace is stored only in this browser. Reload and sign in to open your team’s shared workspace.'}),
         el('button',{class:'btn primary', html:`${icon('shield',15)} Sign in`, onclick:()=>location.reload()}));

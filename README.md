@@ -4,7 +4,7 @@ A delightful, **local-first** console for a marketing & creative agency
 team to track, manage, and deliver marketing jobs end to end — from
 intake request through review, approval, and delivery.
 
-Live: **https://jobtracker.polecat.live** — marketing site at the root, the app
+Live: **https://tracker.polecat.live** — marketing site at the root, the app
 at **`/app/`** (invite-only).
 
 Built with **only HTML, CSS, and vanilla JavaScript** (ES modules, no framework,
@@ -15,7 +15,7 @@ today and is designed to progressively connect to a real backend later.
 
 ## Quick start
 
-Open `https://jobtracker.polecat.live/app/` and paste an access token on the
+Open `https://tracker.polecat.live/app/` and paste an access token on the
 unlock screen. Tokens aren't published on the public site — request one from the
 polecat admin (or open an invite link they share).
 
@@ -107,7 +107,7 @@ security limitations, and deployment notes.
 
 ## Deployment
 
-GitHub Pages, custom domain via `CNAME` (`jobtracker.polecat.live`).
+GitHub Pages, custom domain via `CNAME` (`tracker.polecat.live`).
 `.github/workflows/deploy.yml` publishes the repo root on every push to `main`.
 `.github/workflows/self-improve.yml` runs Claude Code hourly to build the next
 `ROADMAP.md` item (every 5th run is a polish/reflection sweep), gates on the
