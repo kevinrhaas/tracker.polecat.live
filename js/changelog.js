@@ -16,6 +16,15 @@ import { initWhatsNew, hasUnseen } from '../vendor/polecat-shell/whatsnew.js';
 
 export const CHANGELOG = [
   {
+    v: 64,
+    title: 'The header says Tracker',
+    kind: 'polish',
+    ts: '2026-11-28T04:19:01.764Z',
+    items: [
+      'The site header, footer and app switcher now say Tracker and link to tracker.polecat.live (the shared Polecat shell, updated to v0.6.3).',
+    ],
+  },
+  {
     v: 63,
     title: 'One Firebase project, and a refreshed website',
     kind: 'improvement',

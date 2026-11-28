@@ -1,5 +1,11 @@
 [
   {
+    "v": 63,
+    "title": "One Firebase project, and a refreshed website",
+    "date": "Aug 6, 2026, 7:15 PM CT",
+    "path": "/v/63/app/"
+  },
+  {
     "v": 62,
     "title": "Tracker: sign in, and one shared workspace in Firebase",
     "date": "Aug 6, 2026, 7:15 PM CT",
@@ -136,11 +142,5 @@
     "title": "One name everywhere: “JobTracker”",
     "date": "Jul 4, 2026, 10:49 AM CT",
     "path": "/v/32/app/"
-  },
-  {
-    "v": 31,
-    "title": "Custom KPI dashboards",
-    "date": "Jul 4, 2026, 10:24 AM CT",
-    "path": "/v/31/app/"
   }
 ]
