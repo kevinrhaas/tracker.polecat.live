@@ -1,5 +1,11 @@
 [
   {
+    "v": 62,
+    "title": "Tracker: sign in, and one shared workspace in Firebase",
+    "date": "Aug 6, 2026, 7:15 PM CT",
+    "path": "/v/62/app/"
+  },
+  {
     "v": 60,
     "title": "Staged releases: dev and qa previews before production",
     "date": "Aug 6, 2026, 2:04 PM CT",
@@ -136,11 +142,5 @@
     "title": "Custom KPI dashboards",
     "date": "Jul 4, 2026, 10:24 AM CT",
     "path": "/v/31/app/"
-  },
-  {
-    "v": 30,
-    "title": "Recurring jobs",
-    "date": "Jul 4, 2026, 9:54 AM CT",
-    "path": "/v/30/app/"
   }
 ]

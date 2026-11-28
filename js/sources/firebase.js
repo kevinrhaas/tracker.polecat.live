@@ -23,12 +23,20 @@
 // the rows that went away), so an edit costs a couple of writes, not the
 // whole workspace — the free plan allows 20,000 writes a day.
 //
-// cfg = { projectId, workspaceId, getIdToken }
+// cfg = { projectId, collection, workspaceId, getIdToken }
+//
+// One Firebase project holds both environments: production's workspaces live
+// in `workspaces`, the /dev/ and /stage/ previews' in `workspaces_dev`
+// (cfg.collection, picked by firebaseMode()).
 // -----------------------------------------------------------------------
 
 import { TABLE_NAMES, APP_ID, SCHEMA_VERSION, emptySnapshot } from './schema.js';
 
 const BATCH = 400;   // Firestore allows 500 writes per commit
+
+const COLLECTIONS = ['workspaces', 'workspaces_dev'];
+/** The top-level collection for this environment (production by default). */
+export const coll = cfg => COLLECTIONS.includes(cfg?.collection) ? cfg.collection : 'workspaces';
 
 const base = projectId =>
   `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents`;
@@ -62,7 +70,7 @@ const parse = (s, fallback) => { try{ return s ? JSON.parse(s) : fallback; }catc
 const synced = new Map();   // key `${projectId}/${wid}` → { table: Map(id → json) }
 // A row id as a Firestore document id (no slashes, never '.' or '..').
 const docId = id => String(id).replace(/\//g, '_').replace(/^\.\.?$/, '_');
-const keyOf = cfg => `${cfg.projectId}/${cfg.workspaceId}`;
+const keyOf = cfg => `${cfg.projectId}/${coll(cfg)}/${cfg.workspaceId}`;
 function remember(cfg, snapshot){
   const m = {};
   TABLE_NAMES.forEach(t => {
@@ -96,7 +104,7 @@ async function listAll(cfg, table){
   let pageToken = '';
   do{
     const q = `?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
-    const r = await call(cfg, `/workspaces/${encodeURIComponent(cfg.workspaceId)}/${table}`, { query:q });
+    const r = await call(cfg, `/${coll(cfg)}/${encodeURIComponent(cfg.workspaceId)}/${table}`, { query:q });
     if(r.notFound) break;
     (r.documents || []).forEach(d => {
       const row = parse(fromFields(d.fields).data, null);
@@ -108,7 +116,7 @@ async function listAll(cfg, table){
 }
 
 async function getWorkspace(cfg){
-  const r = await call(cfg, `/workspaces/${encodeURIComponent(cfg.workspaceId)}`);
+  const r = await call(cfg, `/${coll(cfg)}/${encodeURIComponent(cfg.workspaceId)}`);
   if(r.notFound) return null;
   return fromFields(r.fields);
 }
@@ -132,7 +140,7 @@ export async function listWorkspaces(cfg, { uid, emailLower }){
   if(own) out.push({ id: uid, own: true, name: own.name || 'My workspace', ownerEmail: own.ownerEmail || '', updatedAt: own.updatedAt || 0, members: own.members || [] });
   if(emailLower){
     const r = await call({ ...cfg, workspaceId: uid }, ':runQuery', { method:'POST', body:{ structuredQuery:{
-      from: [{ collectionId:'workspaces' }],
+      from: [{ collectionId: coll(cfg) }],
       where: { fieldFilter:{ field:{ fieldPath:'members' }, op:'ARRAY_CONTAINS', value: str(emailLower) } },
       limit: 50,
     } } }).catch(err => { console.warn('[Tracker] shared workspaces', err); return []; });
@@ -150,7 +158,7 @@ export async function listWorkspaces(cfg, { uid, emailLower }){
 /** Create the person's own (empty) workspace document. */
 export async function createWorkspace(cfg, { uid, email, name }){
   return commit({ ...cfg, workspaceId: uid }, [{
-    update: { name: docName(cfg.projectId, `workspaces/${uid}`), fields: workspaceFields({}, cfg, {
+    update: { name: docName(cfg.projectId, `${coll(cfg)}/${uid}`), fields: workspaceFields({}, cfg, {
       owner: str(uid), ownerEmail: str((email || '').toLowerCase()), members: arr([]),
       name: str(name || 'My workspace'), rev: int(0), writer: str(''),
     }) },
@@ -162,7 +170,7 @@ export async function createWorkspace(cfg, { uid, email, name }){
 export async function setMembers(cfg, emails){
   const clean = [...new Set((emails || []).map(e => String(e).trim().toLowerCase()).filter(Boolean))].slice(0, 100);
   await commit(cfg, [{
-    update: { name: docName(cfg.projectId, `workspaces/${cfg.workspaceId}`), fields: { members: arr(clean) } },
+    update: { name: docName(cfg.projectId, `${coll(cfg)}/${cfg.workspaceId}`), fields: { members: arr(clean) } },
     updateMask: { fieldPaths: ['members'] },
     currentDocument: { exists: true },
   }]);
@@ -172,7 +180,7 @@ export async function setMembers(cfg, emails){
 /** Owner only: rename the workspace. */
 export async function renameWorkspace(cfg, name){
   await commit(cfg, [{
-    update: { name: docName(cfg.projectId, `workspaces/${cfg.workspaceId}`), fields: { name: str(String(name || '').slice(0, 120)) } },
+    update: { name: docName(cfg.projectId, `${coll(cfg)}/${cfg.workspaceId}`), fields: { name: str(String(name || '').slice(0, 120)) } },
     updateMask: { fieldPaths: ['name'] },
     currentDocument: { exists: true },
   }]);
@@ -232,7 +240,7 @@ export const firebaseSource = {
     try{
       const prev = synced.get(keyOf(cfg)) || null;
       const writes = [];
-      const wsPath = `workspaces/${cfg.workspaceId}`;
+      const wsPath = `${coll(cfg)}/${cfg.workspaceId}`;
       TABLE_NAMES.forEach(t => {
         const seen = new Set();
         const before = prev?.[t] || new Map();

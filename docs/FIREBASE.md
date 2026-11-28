@@ -4,21 +4,32 @@ Tracker signs people in with **Firebase Authentication** and keeps the team's
 workspace in **Cloud Firestore**. The pattern follows 4D Chicago's sign-in
 (kevinrhaas/chicago, `chicago/4d/docs/SIGN-IN.md`).
 
-## Two projects
+## One project, two sets of data
 
-| Project | Project ID | Serves |
+| Firebase project | Project ID |
+|---|---|
+| `tracker` | `tracker-prod-73a87` |
+
+Like 4D Chicago, one Firebase project serves the live site and its previews,
+and the environments are kept apart in the data:
+
+| Environment | Pages | Firestore collection |
 |---|---|---|
-| `tracker-prod` | `tracker-prod-73a87` | production: `/app/` at the site root |
-| `tracker-dev` | `tracker-dev-ace7e` | the `/dev/` and `/stage/` previews |
+| production | `/app/` at the site root | `workspaces` |
+| dev | the `/dev/` and `/stage/` previews | `workspaces_dev` |
 
-`firebaseMode()` in `js/firebase-config.js` picks the project from the path, so
-a preview never reads or writes production data. Firebase runs only on the
-hosts in `FIREBASE.hosts` (`tracker.polecat.live`, and the old `jobtracker.polecat.live`).
-Anywhere else, and under automation (`navigator.webdriver`: the smoke test),
-it stays off and the app is the local-only app with the original invite-token
-gate. On localhost, `?firebase=dev` turns the dev project on for a try-out.
+`firebaseMode()` in `js/firebase-config.js` picks the collection from the
+path, so a preview never reads or writes a production workspace. Sign-in
+accounts are shared: one Google, Microsoft or email account works on both.
+Firebase runs only on the hosts in `FIREBASE.hosts` (`tracker.polecat.live`,
+and the old `jobtracker.polecat.live`). Anywhere else, and under automation
+(`navigator.webdriver`: the smoke test), it stays off and the app is the
+local-only app with the original invite-token gate. On localhost,
+`?firebase=dev` turns it on against the dev data for a try-out.
 
-Both projects are on the free Spark plan.
+The project is on the free Spark plan. (Until 2026-11-28 the previews had a
+project of their own, `tracker-dev-ace7e`; it was deleted when the two were
+consolidated.)
 
 ## How it works
 
@@ -58,13 +69,13 @@ workspaces/{wid}/campaigns/{id}  same shape
 workspaces/{wid}/dashboards/{id} same shape
 ```
 
-A person's own workspace id is their uid. Attachment bytes stay in the
+`workspaces_dev/…` has exactly the same shape. A person's own workspace id
+is their uid (in each collection). Attachment bytes stay in the
 browser (IndexedDB), as before; only their metadata syncs.
 
-## Setting up a project (once per project)
+## Setting up the project (once)
 
-1. <https://console.firebase.google.com> → **Create a project** (`tracker-dev`,
-   `tracker-prod`). Gemini and Google Analytics are not needed.
+1. <https://console.firebase.google.com> → **Create a project** (`tracker`). Gemini and Google Analytics are not needed.
 2. **Authentication → Get started → Sign-in method**: enable **Email/Password**
    (leave "Email link" off), **Google** (support email: the owner's), and
    **Microsoft** (below).
@@ -75,24 +86,23 @@ browser (IndexedDB), as before; only their metadata syncs.
    below and **Publish**.
 5. **Project settings → General → Your apps → Web (`</>`)**: register an app
    (no Hosting) and copy `apiKey`, `authDomain`, `projectId` and `appId` into
-   that project's entry in `js/firebase-config.js`. A web config is public by
+   `FIREBASE.project` in `js/firebase-config.js`. A web config is public by
    design; the rules are what protect the data.
 
 ### Microsoft
 
-One Azure app registration ("Tracker") serves both projects.
+One Azure app registration ("Tracker") serves the project.
 
-1. In each Firebase project: Authentication → Sign-in method → Add new provider
+1. In the Firebase project: Authentication → Sign-in method → Add new provider
    → **Microsoft**; copy the callback URL it shows
    (`https://<project>.firebaseapp.com/__/auth/handler`).
 2. **portal.azure.com → App registrations → New registration**: name `Tracker`;
    supported account types **any organizational directory and personal
-   Microsoft accounts**; redirect URI **Web** = the first callback URL. Then
-   Authentication → add the second callback URL as another Web redirect URI.
+   Microsoft accounts**; redirect URI **Web** = that callback URL.
 3. Copy the **Application (client) ID** from Overview.
 4. **Certificates & secrets → New client secret** (24 months) → copy its
    **Value**.
-5. Paste both into each Firebase project's Microsoft dialog, enable, Save. The
+5. Paste both into the Firebase project's Microsoft dialog, enable, Save. The
    secret expires; renew it before then or Microsoft sign-in stops.
 
 ## Firestore rules
@@ -119,24 +129,26 @@ service cloud.firestore {
         && d.members is list && d.members.size() <= 100
         && d.name is string && d.name.size() <= 120;
     }
-    match /workspaces/{wid} {
+    // Production's workspaces and the previews' (workspaces_dev): the same rules.
+    match /{coll}/{wid} {
       // Your own (perhaps not yet created) workspace, or one you belong to.
-      allow get: if (resource == null && signedIn() && wid == request.auth.uid) || isMember(resource.data);
-      allow list: if isMember(resource.data);
+      allow get: if coll in ['workspaces', 'workspaces_dev']
+        && ((resource == null && signedIn() && wid == request.auth.uid) || isMember(resource.data));
+      allow list: if coll in ['workspaces', 'workspaces_dev'] && isMember(resource.data);
       // Each person may create exactly one workspace of their own, at their uid.
-      allow create: if signedIn() && wid == request.auth.uid
+      allow create: if coll in ['workspaces', 'workspaces_dev'] && signedIn() && wid == request.auth.uid
         && request.resource.data.owner == request.auth.uid
         && wsFields(request.resource.data);
       // Members save; only the owner changes the owner or the member list.
-      allow update: if isMember(resource.data) && wsFields(request.resource.data)
+      allow update: if coll in ['workspaces', 'workspaces_dev'] && isMember(resource.data) && wsFields(request.resource.data)
         && request.resource.data.owner == resource.data.owner
         && (resource.data.owner == request.auth.uid
             || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['members', 'ownerEmail']));
-      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+      allow delete: if coll in ['workspaces', 'workspaces_dev'] && signedIn() && resource.data.owner == request.auth.uid;
 
       match /{table}/{rowId} {
-        allow read, write: if table in ['jobs', 'savedViews', 'campaigns', 'dashboards']
-          && isMember(get(/databases/$(database)/documents/workspaces/$(wid)).data);
+        allow read, write: if coll in ['workspaces', 'workspaces_dev'] && table in ['jobs', 'savedViews', 'campaigns', 'dashboards']
+          && isMember(get(/databases/$(database)/documents/$(coll)/$(wid)).data);
       }
     }
   }

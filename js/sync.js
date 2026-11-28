@@ -71,7 +71,7 @@ function setStatus(status, err=''){ state.status=status; state.lastError=err; em
 function saveConn(){
   try{
     if(state.sourceId==='local') localStorage.removeItem(CONN_KEY);
-    else localStorage.setItem(CONN_KEY, JSON.stringify({ sourceId:state.sourceId, cfg:{ projectId:state.cfg?.projectId, workspaceId:state.cfg?.workspaceId, uid:state.cfg?.uid }, rev:state.knownRev, at:Date.now() }));
+    else localStorage.setItem(CONN_KEY, JSON.stringify({ sourceId:state.sourceId, cfg:{ projectId:state.cfg?.projectId, collection:state.cfg?.collection, workspaceId:state.cfg?.workspaceId, uid:state.cfg?.uid }, rev:state.knownRev, at:Date.now() }));
   }catch{}
 }
 function loadConn(){ try{ return JSON.parse(localStorage.getItem(CONN_KEY)||'null'); }catch{ return null; } }
@@ -257,7 +257,8 @@ export async function initSync(){
 
 // ---- the cloud workspace (Firebase) ----------------------------------------
 // After sign-in: open the person's workspace and mirror to it.
-//   1. This device was linked before to a workspace in this project → reload it.
+//   1. This device was linked before to a workspace in this project and
+//      environment (collection) → reload it.
 //   2. Otherwise, a workspace someone shared with them (their email is on its
 //      member list) — the most recently updated one.
 //   3. Otherwise their own: created on first sign-in, seeded with what is in
@@ -265,12 +266,12 @@ export async function initSync(){
 // `confirmReplace(n)` is asked (n = this browser's own jobs) before a remote
 // workspace replaces local jobs that were never synced; false keeps the
 // browser local-only for now (Settings → Data source connects later).
-export async function connectCloud({ account, projectId, confirmReplace = async()=>true, workspaceId = null }){
+export async function connectCloud({ account, projectId, collection = 'workspaces', confirmReplace = async()=>true, workspaceId = null }){
   listen();
   _getIdToken = account.getIdToken;
-  const base = { projectId, uid:account.uid };
+  const base = { projectId, collection, uid:account.uid };
   const conn = loadConn();
-  const linked = conn && conn.sourceId==='firebase' && conn.cfg && conn.cfg.projectId===projectId && conn.cfg.uid===account.uid;
+  const linked = conn && conn.sourceId==='firebase' && conn.cfg && conn.cfg.projectId===projectId && (conn.cfg.collection||'workspaces')===collection && conn.cfg.uid===account.uid;
   let target = workspaceId || (linked ? conn.cfg.workspaceId : null);
   setStatus('connecting');
   try{
@@ -315,7 +316,7 @@ export async function connectCloud({ account, projectId, confirmReplace = async(
 export async function switchWorkspace(workspaceId){
   if(!state.cfg) throw new Error('Not signed in');
   await pushNow();
-  return connectAdopt('firebase', { projectId:state.cfg.projectId, uid:state.cfg.uid, workspaceId });
+  return connectAdopt('firebase', { projectId:state.cfg.projectId, collection:state.cfg.collection, uid:state.cfg.uid, workspaceId });
 }
 
 /** The workspaces this person can open, for the Settings picker. */
