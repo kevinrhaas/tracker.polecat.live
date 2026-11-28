@@ -51,9 +51,9 @@ delightful + accessible + mobile-friendly, Central Time everywhere.
       See docs/FIREBASE.md.
 - [x] Email invites: giving a teammate access can email them a Firebase
       sign-in link (email-link sign-in, 5/day on the free plan).
-- [ ] Tracker's own email, the family albums' way: invites through a Cloud
-      Function + Resend from noreply@mail.tracker.polecat.live (code shipped,
-      off until deployed — docs/FIREBASE.md § Email); password reset and
+- [x] Tracker's own email, the family albums' way: invites through a Cloud
+      Function + Resend from noreply@mail.tracker.polecat.live (live 2026-11-28 —
+      docs/FIREBASE.md § Email); password reset and
       verification from the same domain via Firebase Auth's custom domain.
       Next: email notifications (e.g. a job assigned to you) on the same function.
 - [x] Import keeps repeated job numbers (the letter is the piece version);

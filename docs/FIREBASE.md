@@ -110,8 +110,8 @@ the mail records). Setting it up, once:
        firebase functions:secrets:set RESEND_API_KEY     # paste the key; once
        firebase deploy --only functions:tracker,firestore:rules
 
-4. Set `mail: { function: true }` in `js/firebase-config.js` and ship it
-   through the pipeline. Until then invites use Firebase's own email.
+4. `mail: { function: true }` in `js/firebase-config.js` switches invites to
+   the function (done 2026-11-28; Resend domain verified the same day).
 
 Cost: the functions run only when an invite is sent, well inside the Blaze
 plan's free tier; Resend's free plan covers the volume.

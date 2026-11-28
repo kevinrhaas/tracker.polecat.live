@@ -42,10 +42,9 @@ export const FIREBASE = {
   // Email (docs/FIREBASE.md § Email). Invites go through Tracker's mail
   // function (firebase/functions), which sends them with Resend from
   // noreply@mail.tracker.polecat.live — the same approach as the family
-  // albums. Turn `function` on only once that function and the rules in
-  // firebase/firestore.rules are deployed; until then "Email them an invite"
-  // has Firebase Authentication send its own plain sign-in email.
-  mail: { function: false },
+  // albums. Deployed 2026-11-28. Set `function` to false to fall back to
+  // Firebase Authentication's own plain sign-in email for invites.
+  mail: { function: true },
   // The Firestore collection each environment's workspaces live in.
   collections: { prod: 'workspaces', dev: 'workspaces_dev' },
 };
