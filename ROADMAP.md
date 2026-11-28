@@ -49,6 +49,8 @@ delightful + accessible + mobile-friendly, Central Time everywhere.
       One project (later consolidated): production data in `workspaces`,
       the previews' in `workspaces_dev`.
       See docs/FIREBASE.md.
+- [x] Email invites: giving a teammate access can email them a Firebase
+      sign-in link (email-link sign-in, 5/day on the free plan).
 - [x] Import keeps repeated job numbers (the letter is the piece version);
       only exact repeats (same job #, letter and name) are flagged.
 - [ ] Next: attachments in Cloud Storage; realtime listeners instead of
