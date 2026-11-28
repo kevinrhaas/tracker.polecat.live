@@ -1,10 +1,10 @@
-# JobTracker — creative job console
+# Tracker — creative job console
 
 A delightful, **local-first** console for a marketing & creative agency
 team to track, manage, and deliver marketing jobs end to end — from
 intake request through review, approval, and delivery.
 
-Live: **https://jobtracker.polecat.live** — marketing site at the root, the app
+Live: **https://tracker.polecat.live** — marketing site at the root, the app
 at **`/app/`** (invite-only).
 
 Built with **only HTML, CSS, and vanilla JavaScript** (ES modules, no framework,
@@ -15,7 +15,7 @@ today and is designed to progressively connect to a real backend later.
 
 ## Quick start
 
-Open `https://jobtracker.polecat.live/app/` and paste an access token on the
+Open `https://tracker.polecat.live/app/` and paste an access token on the
 unlock screen. Tokens aren't published on the public site — request one from the
 polecat admin (or open an invite link they share).
 
@@ -93,18 +93,21 @@ reference/            Source material + the real sample export (importable)
 
 ## Backend roadmap
 
-1. **Local-first (now)** — pure browser app, IndexedDB for files.
-2. **API bridge** — opt-in `fetch()` adapter to a lightweight REST server over
-   SQLite / PostgreSQL.
-3. **BaaS** — Supabase / PocketBase for auth, RBAC, managed file storage.
-4. **Edge sync** — WebAssembly DB in-browser, auto-syncing when online.
+1. **Local-first** — the working copy is always in the browser (localStorage,
+   IndexedDB for files), so every view is instant and works offline.
+2. **Firebase (now)** — sign in with Google, Microsoft, or email (Firebase
+   Authentication); the team's workspace lives in Cloud Firestore and every
+   change mirrors up automatically. Two projects: `tracker-dev` for the
+   `/dev/` and `/stage/` previews, `tracker-prod` for production. Setup,
+   security rules and the data layout: [docs/FIREBASE.md](docs/FIREBASE.md).
+3. **Next** — file attachments in Cloud Storage, realtime updates.
 
 See the in-app **Docs → Developer** section for architecture, data model,
 security limitations, and deployment notes.
 
 ## Deployment
 
-GitHub Pages, custom domain via `CNAME` (`jobtracker.polecat.live`).
+GitHub Pages, custom domain via `CNAME` (`tracker.polecat.live`).
 `.github/workflows/deploy.yml` publishes the repo root on every push to `main`.
 `.github/workflows/self-improve.yml` runs Claude Code hourly to build the next
 `ROADMAP.md` item (every 5th run is a polish/reflection sweep), gates on the

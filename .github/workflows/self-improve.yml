@@ -4,7 +4,7 @@ name: Self-improvement (dispatch-only fallback)
 #
 # Scheduled self-improvement for this app now runs centrally from
 # kevinrhaas/polecat-platform (.github/workflows/steward-improve.yml — focus
-# mode with app=jobtracker.polecat.live), per docs/AUTOMATION.md in that repo.
+# mode with app=tracker.polecat.live), per docs/AUTOMATION.md in that repo.
 # This workflow remains ONLY as a manual fallback: run it from the Actions tab
 # (workflow_dispatch) if the steward is unavailable. Its schedule stays
 # commented out permanently, and the file is slated for DELETION once the
@@ -107,7 +107,7 @@ jobs:
           if [ -z "$(git status --porcelain)" ]; then
             echo "No changes produced this run."; exit 0
           fi
-          git config user.name  "jobtracker-bot"
+          git config user.name  "tracker-bot"
           git config user.email "bot@users.noreply.github.com"
           git add -A
           git commit -m "auto: self-improvement (${MODE})" \

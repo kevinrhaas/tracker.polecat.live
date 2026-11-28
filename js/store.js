@@ -12,7 +12,8 @@
 //     local data (requirement: data must survive upgrades).
 //   • Every mutating job change is journaled: an append-only audit trail
 //     (who/what/when) AND an undo/redo stack of before/after snapshots.
-//   • Job numbers auto-increment and are guaranteed unique.
+//   • New job numbers auto-increment to an unused number; a number may repeat
+//     (imports, manual entry) because the letter tells a job's versions apart.
 //   • last-write-wins with updatedAt; conflict detection warns the caller.
 // -----------------------------------------------------------------------
 import { uuid, isoDate } from '../vendor/polecat-shell/ui.js';
@@ -91,7 +92,9 @@ export const Store = new (class extends Emitter{
       if(!j.approval) j.approval = { state:'none', rounds:[] };
     }
     // v3: config sub-objects
-    if(!d.config.databases) d.config.databases = [];
+    // The old "database connection profiles" were never contacted (sync is
+    // Firebase, set up by signing in), so they are dropped.
+    delete d.config.databases;
     if(!d.config.settings) d.config.settings = this._freshConfig().settings;
     // v4: explicit default saved view (loads first when Jobs is opened)
     if(d.defaultViewId===undefined) d.defaultViewId = (d.views[0] && d.views[0].id) || null;
@@ -179,7 +182,6 @@ export const Store = new (class extends Emitter{
         historyEnabled:true, tourDone:false, appVersion:'current',
       },
       credentials: [],   // shared credential entries [{id,name,kind,fields}]
-      databases:  [],    // remote DB connection profiles
     };
   }
 
@@ -225,8 +227,9 @@ export const Store = new (class extends Emitter{
   setSetting(key, val){ this.data.config.settings[key]=val; this._persist(); this.emit('settings', key, val); this.emit('change'); }
 
   // ---- job numbering ---------------------------------------------------
-  // Monotonic, never-duplicate. Users may override a job number manually;
-  // uniqueness is enforced at write time (see saveJob).
+  // The next unused number, for a brand-new job. Job numbers are NOT unique:
+  // imports and manual entry may repeat one, since the letter (the piece
+  // version) distinguishes them — nothing in the model or storage keys on it.
   nextJobNumber(){
     let n = this.data.nextJobNumber || 14800;
     const used = new Set(this.jobs().map(j=>String(j.jobNumber)));
@@ -793,11 +796,11 @@ export const Store = new (class extends Emitter{
   // ---- portable snapshot (pluggable data-source sync) ------------------
   // The adapter-neutral form of the whole workspace — entity tables as row
   // lists plus app-level singletons — matching sources/schema.js's shape, so a
-  // DataSource adapter (Turso, …) never has to import the Store. See sync.js.
+  // DataSource adapter (Firebase) never has to import the Store. See sync.js.
   snapshot(){
     const d = this.data;
     return {
-      app:'jobtracker', schemaVersion: SCHEMA,
+      app:'tracker', schemaVersion: SCHEMA,
       tables:{
         jobs:       Object.values(d.jobs||{}),
         savedViews: (d.views||[]).slice(),
@@ -810,7 +813,7 @@ export const Store = new (class extends Emitter{
         favorites: d.favorites||[], recents: d.recents||[], audit: d.audit||[],
         defaultViewId: d.defaultViewId ?? null, nextJobNumber: d.nextJobNumber||14800,
         activeDashboardId: d.activeDashboardId ?? null,
-        config: { credentials:(d.config&&d.config.credentials)||[], databases:(d.config&&d.config.databases)||[] },
+        config: { credentials:(d.config&&d.config.credentials)||[] },
       },
     };
   }
@@ -845,10 +848,10 @@ export const Store = new (class extends Emitter{
 
   // ---- import / export -------------------------------------------------
   exportAll(){
-    return { format:'jobtracker.v'+SCHEMA, exportedAt:Date.now(), ...structuredClone(this.data) };
+    return { format:'tracker.v'+SCHEMA, exportedAt:Date.now(), ...structuredClone(this.data) };
   }
   importAll(blob, { merge=true }={}){
-    if(!blob || !blob.jobs) throw new Error('Not a JobTracker export');
+    if(!blob || !blob.jobs) throw new Error('Not a Tracker export');
     const incoming = this._migrate(structuredClone(blob));
     if(merge){
       Object.assign(this.data.jobs, incoming.jobs);

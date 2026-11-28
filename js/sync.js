@@ -8,14 +8,15 @@
 //   • when a remote is connected, every mutation mirrors up to it on a short
 //     debounce, and reconnecting from another browser/device pulls it back.
 //
-// The active connection (source id + credentials) lives in localStorage — a
-// static app has nowhere else to keep it; the UI calls that out. Ported from
-// the polecat manager (its credentials-vault encryption is dropped here, since
-// JobTracker's workspace holds no secret vault).
+// The one remote is Firebase (sources/firebase.js): once someone signs in
+// (auth.js), connectCloud() picks their workspace and mirrors to it. The
+// connection record in localStorage holds only the project + workspace ids —
+// never a credential; the Firebase ID token is fetched fresh for every call.
 // -----------------------------------------------------------------------
 
 import { Store } from './store.js';
 import { sourceById, localSource } from './sources/index.js';
+import { listWorkspaces, createWorkspace } from './sources/firebase.js';
 
 const CONN_KEY = 'jt.datasource.v1';
 const WRITER_KEY = 'jt.sync.writer';
@@ -29,7 +30,12 @@ const DEBOUNCE_MS = 1200;
 //                        would clobber them. Nothing pushes until the user
 //                        resolves (Keep mine / Take theirs — see conflict.js)
 //         'error'      — last push/load failed (still usable locally)
-const state = { sourceId:'local', status:'local', lastError:'', lastPushAt:0, cfg:null, knownRev:null };
+const state = { sourceId:'local', status:'local', lastError:'', lastPushAt:0, cfg:null, knownRev:null, info:null };
+
+// The signed-in account's token getter, attached to every remote call's cfg
+// (it is a function, so it is never written to localStorage).
+let _getIdToken = null;
+const live = cfg => cfg ? { ...cfg, getIdToken:_getIdToken } : cfg;
 
 // A stable per-browser id so head() can tell "my own last write" from
 // "someone else's" — my own newer rev (e.g. a push this tab forgot about)
@@ -50,7 +56,9 @@ const listeners = new Set();
 function emit(){ listeners.forEach(fn=>{ try{ fn(publicState()); }catch(e){ console.error(e); } }); }
 export function onSync(fn){ listeners.add(fn); return ()=>listeners.delete(fn); }
 export function syncState(){ return publicState(); }
-export function currentConfig(){ return state.cfg ? { ...state.cfg } : null; }
+export function currentConfig(){ return state.cfg ? live(state.cfg) : null; }
+/** The open cloud workspace's name / owner / members, as last loaded. */
+export function workspaceInfo(){ return state.info ? { ...state.info } : null; }
 
 function publicState(){
   const src = sourceById(state.sourceId) || localSource;
@@ -63,7 +71,7 @@ function setStatus(status, err=''){ state.status=status; state.lastError=err; em
 function saveConn(){
   try{
     if(state.sourceId==='local') localStorage.removeItem(CONN_KEY);
-    else localStorage.setItem(CONN_KEY, JSON.stringify({ sourceId:state.sourceId, cfg:state.cfg, rev:state.knownRev, at:Date.now() }));
+    else localStorage.setItem(CONN_KEY, JSON.stringify({ sourceId:state.sourceId, cfg:{ projectId:state.cfg?.projectId, workspaceId:state.cfg?.workspaceId, uid:state.cfg?.uid }, rev:state.knownRev, at:Date.now() }));
   }catch{}
 }
 function loadConn(){ try{ return JSON.parse(localStorage.getItem(CONN_KEY)||'null'); }catch{ return null; } }
@@ -86,7 +94,7 @@ async function flushPush(){
     // pushing would silently clobber their changes — stop and surface it.
     let nextRev = null;
     if(typeof src.head==='function'){
-      const h = await src.head(state.cfg);
+      const h = await src.head(live(state.cfg));
       if(h.rev!=null && state.knownRev!=null && h.rev!==state.knownRev && h.writer && h.writer!==writerId()){
         _dirty = true;                   // our edits stay pending
         _inflight = false;
@@ -95,7 +103,7 @@ async function flushPush(){
       }
       nextRev = (h.rev ?? state.knownRev ?? 0) + 1;
     }
-    const res = await src.save(state.cfg, Store.snapshot(), nextRev!=null ? { rev:nextRev, writer:writerId() } : undefined);
+    const res = await src.save(live(state.cfg), Store.snapshot(), nextRev!=null ? { rev:nextRev, writer:writerId() } : undefined);
     if(res && res.ok===false) throw new Error(res.error||'write failed');
     if(nextRev!=null){ state.knownRev = nextRev; saveConn(); }
     state.lastPushAt = Date.now();
@@ -118,8 +126,9 @@ export async function pullNow(){
   await pushNow();
   setStatus('connecting'); _suspend = true;
   try{
-    const snap = await src.load(state.cfg);
+    const snap = await src.load(live(state.cfg));
     Store.replaceAll(snap);
+    state.info = snap.info || state.info;
     if(snap.syncRev!=null){ state.knownRev = snap.syncRev; saveConn(); }
     setStatus('connected');
   }catch(e){ setStatus('error', e.message||'refresh failed'); }
@@ -139,9 +148,10 @@ export async function connectAdopt(sourceId, cfg){
   const src = sourceById(sourceId); if(!src) throw new Error('unknown source');
   setStatus('connecting'); _suspend = true;
   try{
-    const snap = await src.load(cfg);
+    const snap = await src.load(live(cfg));
     Store.replaceAll(snap);
     state.knownRev = snap.syncRev ?? null;
+    state.info = snap.info || null;
   }
   catch(e){
     // Don't strand the app on 'connecting' — fall back to what we were:
@@ -163,7 +173,7 @@ export async function connectPush(sourceId, cfg){
   setStatus('connecting');
   state.sourceId=sourceId; state.cfg=cfg;
   try{
-    const res = await src.save(cfg, Store.snapshot(), { rev:1, writer:writerId() });
+    const res = await src.save(live(cfg), Store.snapshot(), { rev:1, writer:writerId() });
     if(res && res.ok===false) throw new Error(res.error||'initial push failed');
     state.knownRev = 1;
     state.lastPushAt=Date.now(); saveConn(); setStatus('connected');
@@ -180,7 +190,7 @@ export async function connectPush(sourceId, cfg){
 export async function loadRemote(){
   const src = sourceById(state.sourceId);
   if(!src || src.local) throw new Error('no remote connected');
-  return src.load(state.cfg);
+  return src.load(live(state.cfg));
 }
 
 // Keep MINE: force-push the local working copy over the remote, taking over
@@ -191,9 +201,9 @@ export async function resolveKeepMine(){
   if(!src || src.local) return publicState();
   setStatus('syncing');
   try{
-    const h = typeof src.head==='function' ? await src.head(state.cfg) : { rev:null };
+    const h = typeof src.head==='function' ? await src.head(live(state.cfg)) : { rev:null };
     const nextRev = (h.rev ?? state.knownRev ?? 0) + 1;
-    const res = await src.save(state.cfg, Store.snapshot(), { rev:nextRev, writer:writerId() });
+    const res = await src.save(live(state.cfg), Store.snapshot(), { rev:nextRev, writer:writerId() });
     if(res && res.ok===false) throw new Error(res.error||'write failed');
     state.knownRev = nextRev; _dirty = false; state.lastPushAt = Date.now(); saveConn();
     setStatus('connected');
@@ -209,7 +219,7 @@ export async function resolveTakeTheirs(){
   clearTimeout(_timer);
   setStatus('connecting'); _suspend = true;
   try{
-    const snap = await src.load(state.cfg);
+    const snap = await src.load(live(state.cfg));
     Store.replaceAll(snap);
     state.knownRev = snap.syncRev ?? state.knownRev;
     _dirty = false; saveConn();
@@ -223,33 +233,93 @@ export async function resolveTakeTheirs(){
 // stays exactly as it is — we simply stop mirroring.
 export function disconnect(){
   clearTimeout(_timer);
-  state.sourceId='local'; state.cfg=null; state.lastError=''; state.lastPushAt=0; state.knownRev=null;
+  state.sourceId='local'; state.cfg=null; state.lastError=''; state.lastPushAt=0; state.knownRev=null; state.info=null;
   saveConn();
   setStatus('local');
   return publicState();
 }
 
 // ---- boot ----------------------------------------------------------------
-// Called once after the Store is ready. Restores a saved connection by pulling
-// it fresh (the remote is the source of truth) and starts write-through. On any
-// failure we stay usable on the local mirror and surface the error.
-export async function initSync(){
+// Called once after the Store is ready, when nobody is signed in (Firebase
+// is off for this page, or the person chose to work offline). Starts the
+// change listener; the app stays local-only.
+let _listening = false;
+function listen(){
+  if(_listening) return;
+  _listening = true;
   Store.on('change', ()=>{ if(!_suspend) schedulePush(); });
-
-  const conn = loadConn();
-  if(!conn || !conn.sourceId || conn.sourceId==='local'){ setStatus('local'); return publicState(); }
-  const src = sourceById(conn.sourceId);
-  if(!src){ setStatus('local'); return publicState(); }
-
-  state.sourceId=conn.sourceId; state.cfg=conn.cfg; state.knownRev = conn.rev ?? null;
-  setStatus('connecting'); _suspend = true;
-  try{
-    const snap = await src.load(conn.cfg);
-    Store.replaceAll(snap);
-    if(snap.syncRev!=null){ state.knownRev = snap.syncRev; saveConn(); }
-    setStatus('connected');
-  }catch(e){
-    setStatus('error', (e.message||'could not reach source')+' — working from the local copy');
-  }finally{ _suspend = false; }
+}
+export async function initSync(){
+  listen();
+  setStatus('local');
   return publicState();
+}
+
+// ---- the cloud workspace (Firebase) ----------------------------------------
+// After sign-in: open the person's workspace and mirror to it.
+//   1. This device was linked before to a workspace in this project → reload it.
+//   2. Otherwise, a workspace someone shared with them (their email is on its
+//      member list) — the most recently updated one.
+//   3. Otherwise their own: created on first sign-in, seeded with what is in
+//      this browser.
+// `confirmReplace(n)` is asked (n = this browser's own jobs) before a remote
+// workspace replaces local jobs that were never synced; false keeps the
+// browser local-only for now (Settings → Data source connects later).
+export async function connectCloud({ account, projectId, confirmReplace = async()=>true, workspaceId = null }){
+  listen();
+  _getIdToken = account.getIdToken;
+  const base = { projectId, uid:account.uid };
+  const conn = loadConn();
+  const linked = conn && conn.sourceId==='firebase' && conn.cfg && conn.cfg.projectId===projectId && conn.cfg.uid===account.uid;
+  let target = workspaceId || (linked ? conn.cfg.workspaceId : null);
+  setStatus('connecting');
+  try{
+    let list = null;
+    if(!target){
+      list = await listWorkspaces(live({ ...base, workspaceId:account.uid }), account);
+      const shared = list.filter(w=>!w.own).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+      const own = list.find(w=>w.own);
+      target = shared[0]?.id || own?.id || null;
+      if(!target){
+        // First sign-in anywhere: make their own workspace from this browser.
+        await createWorkspace(live({ ...base, workspaceId:account.uid }), { uid:account.uid, email:account.email,
+          name: account.name ? `${account.name.split(' ')[0]}’s workspace` : 'My workspace' });
+        await connectPush('firebase', { ...base, workspaceId:account.uid });
+        state.info = { name:'My workspace', owner:account.uid, ownerEmail:account.emailLower, members:[] };
+        return publicState();
+      }
+    }
+    const cfg = { ...base, workspaceId:target };
+    const src = sourceById('firebase');
+    const probe = await src.probe(live(cfg));
+    if(probe.state==='empty'){
+      await connectPush('firebase', cfg);
+      state.info = { name:probe.workspace?.name||'', owner:probe.workspace?.owner||'', ownerEmail:probe.workspace?.ownerEmail||'', members:probe.workspace?.members||[] };
+      return publicState();
+    }
+    if(!linked){
+      const mine = Store.jobs().filter(j=>!String(j.id).startsWith('seed-')).length;
+      if(mine && !(await confirmReplace(mine))){ state.sourceId='local'; state.cfg=null; setStatus('local'); return publicState(); }
+    }
+    state.knownRev = linked ? (conn.rev ?? null) : null;
+    return await connectAdopt('firebase', cfg);
+  }catch(e){
+    // Stay usable on the local copy; remember the link so a reload retries.
+    if(target){ state.sourceId='firebase'; state.cfg={ ...base, workspaceId:target }; saveConn(); }
+    setStatus('error', (e.message||'could not reach Firebase')+' — working from the local copy');
+    return publicState();
+  }
+}
+
+/** Open another workspace this person can reach (Settings → Data source). */
+export async function switchWorkspace(workspaceId){
+  if(!state.cfg) throw new Error('Not signed in');
+  await pushNow();
+  return connectAdopt('firebase', { projectId:state.cfg.projectId, uid:state.cfg.uid, workspaceId });
+}
+
+/** The workspaces this person can open, for the Settings picker. */
+export async function availableWorkspaces(account){
+  if(!state.cfg) return [];
+  return listWorkspaces(live({ ...state.cfg, workspaceId:account.uid }), account);
 }

@@ -1,6 +1,6 @@
 {
-  "name": "JobTracker",
-  "short_name": "Job Tracker",
+  "name": "Tracker",
+  "short_name": "Tracker",
   "description": "Track, manage, and deliver marketing jobs end to end — the agency creative job console.",
   "start_url": "/app/",
   "scope": "/app/",
