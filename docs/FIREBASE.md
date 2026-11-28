@@ -82,8 +82,23 @@ workspaces/{wid}/dashboards/{id} same shape
 ```
 
 `workspaces_dev/…` has exactly the same shape. A person's own workspace id
-is their uid (in each collection). Attachment bytes stay in the
-browser (IndexedDB), as before; only their metadata syncs.
+is their uid (in each collection).
+
+Attachment files live in Cloud Storage, in the same split:
+
+```
+gs://tracker-prod-73a87.firebasestorage.app/
+  workspaces/{wid}/files/{blobId}       production
+  workspaces_dev/{wid}/files/{blobId}   the /dev/ and /stage/ previews
+```
+
+`{blobId}` is the attachment's id for its current file, or a version's
+`blobId` for an archived one. Each browser still keeps a copy in IndexedDB
+(`js/idb.js`) as a cache; `js/cloudfiles.js` uploads on add, fetches what the
+browser lacks (or holds an older copy of), deletes when the undo window of a
+removal closes, and uploads any local files the workspace is missing when the
+workspace connects or the network returns. `FIREBASE.storage.enabled` in
+`js/firebase-config.js` switches it on; off, files stay in each browser.
 
 ## Setting up the project (once)
 
@@ -168,9 +183,38 @@ service cloud.firestore {
 }
 ```
 
+## Cloud Storage rules
+
+Cloud Storage needs the project on the **Blaze** plan. Storage → Get started
+(production mode, same region as Firestore), then paste these on the Rules
+tab. They read the workspace document from Firestore, so only its owner and
+members reach its files; the console asks once to let Storage read Firestore.
+The size cap matches the largest *Max file size* in Settings (200 MB).
+
+```
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function ws(coll, wid) {
+      return firestore.get(/databases/(default)/documents/$(coll)/$(wid)).data;
+    }
+    function isMember(coll, wid) {
+      let d = ws(coll, wid);
+      return request.auth != null && (d.owner == request.auth.uid
+        || (request.auth.token.email != null && request.auth.token.email_verified == true
+            && request.auth.token.email.lower() in d.members));
+    }
+    match /{coll}/{wid}/files/{fileId} {
+      allow read, delete: if coll in ['workspaces', 'workspaces_dev'] && isMember(coll, wid);
+      allow create, update: if coll in ['workspaces', 'workspaces_dev'] && isMember(coll, wid)
+        && request.resource.size < 200 * 1024 * 1024;
+    }
+  }
+}
+```
+
 ## Not done (yet)
 
-- Attachments in Cloud Storage (bytes still live in each browser).
 - Realtime listeners: another person's change appears on the next load or
   **Sync now**, not instantly.
 - The kiosk / intake link (`?token=` with `intake`) still saves to the

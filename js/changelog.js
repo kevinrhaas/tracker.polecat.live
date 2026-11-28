@@ -16,6 +16,16 @@ import { initWhatsNew, hasUnseen } from '../vendor/polecat-shell/whatsnew.js';
 
 export const CHANGELOG = [
   {
+    v: 66,
+    title: 'Share files with your team',
+    kind: 'feature',
+    ts: '2026-11-28T16:49:22.055Z',
+    items: [
+      'Files you attach to a job are now stored in your shared workspace, so everyone on your team can open, download and restore them from any device.',
+      'Only people in the workspace can see its files. Files you added earlier on this device are shared automatically the next time you open Tracker.',
+    ],
+  },
+  {
     v: 65,
     title: 'Invite teammates by email',
     kind: 'feature',

@@ -12,7 +12,7 @@ import { Store } from '../store.js';
 import { el, modal, confirmDialog, promptDialog, toast, debounce, escapeHtml, fmtDateTime, download } from '../../vendor/polecat-shell/ui.js';
 import { icon } from '../icons.js';
 import { humanSize, attIcon, emptyBlock, emptyHero, attachmentHistoryNode, undoToast } from './shared.js';
-import { getBlob, putBlob, deleteBlob } from '../idb.js';
+import { getBlob, putBlob, deleteAttachmentBlobs } from '../idb.js';
 
 const TYPE_FILTERS = [
   { key:'',      label:'All',    icon:'folder' },
@@ -132,7 +132,7 @@ export function renderDocuments(view, ctx){
       body:'The files come back if you undo.',
       // strip the view-only fields allAttachments() layered on before restoring
       onUndo: ()=>{ targets.forEach(a=>{ const { jobId, jobName, jobNumber, ...meta } = a; Store.addAttachment(jobId, meta); }); rerender(); },
-      onExpire: ()=>targets.forEach(a=>deleteBlob(a.id)),
+      onExpire: ()=>targets.forEach(a=>deleteAttachmentBlobs(a)),
     });
   }
 
@@ -172,7 +172,7 @@ export function renderDocuments(view, ctx){
       Store.removeAttachment(a.jobId, a.id); rerender();
       undoToast('File removed', { body: a.name,
         onUndo: ()=>{ const { jobId, jobName, jobNumber, ...meta } = snap; Store.addAttachment(jobId, meta); rerender(); },
-        onExpire: ()=>deleteBlob(snap.id),
+        onExpire: ()=>deleteAttachmentBlobs(snap),
       });
     };
 
@@ -203,7 +203,7 @@ export function renderDocuments(view, ctx){
     const body = attachmentHistoryNode(a, {
       onDownload: async (v)=>{
         const blob = await getBlob(v.blobId);
-        if(!blob){ toast('File not available',{kind:'err', body:"This browser no longer has this version's bytes."}); return; }
+        if(!blob){ toast('File not available',{kind:'err', body:"No copy of this version was found here or in your workspace."}); return; }
         download(v.name, blob, blob.type||v.type||'application/octet-stream');
       },
       onRestore: async (version)=>{
@@ -211,7 +211,7 @@ export function renderDocuments(view, ctx){
         const ok = await confirmDialog({ title:'Restore this version?', message:`Make "${entry.name}" (v${version}) the current file? The file it replaces stays in history.`, okText:'Restore' });
         if(!ok) return;
         const restoredBlob = entry.mock ? null : await getBlob(entry.blobId);
-        const currentBlob = a.mock ? null : await getBlob(a.id);
+        const currentBlob = a.mock ? null : await getBlob(a.id, a.ts);
         const res = Store.restoreAttachmentVersion(a.jobId, a.id, version);
         if(!res) return;
         if(currentBlob) await putBlob(res.archivedCurrent.blobId, currentBlob);
@@ -225,8 +225,8 @@ export function renderDocuments(view, ctx){
   }
 
   async function openAttachment(a){
-    const blob = await getBlob(a.id);
-    if(!blob){ toast('File not available',{kind:'err', body:'This browser no longer has the bytes for this file — only its metadata was kept.'}); return; }
+    const blob = await getBlob(a.id, a.ts);
+    if(!blob){ toast('File not available',{kind:'err', body:'No copy of this file was found here or in your workspace — only its details were kept.'}); return; }
     if(attIcon(a)==='image'){
       const url = URL.createObjectURL(blob);
       modal({ title:a.name, icon:icon('image'), wide:true,

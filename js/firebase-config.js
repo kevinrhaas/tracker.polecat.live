@@ -35,6 +35,10 @@ export const FIREBASE = {
     projectId: 'tracker-prod-73a87',
     appId: '1:963143673210:web:1e706537a898d32703e2c3',
   },
+  // Attachment files shared through Cloud Storage (js/cloudfiles.js), in
+  // <collection>/<workspaceId>/files/ — rules in docs/FIREBASE.md. Needs the
+  // project on the Blaze plan; off, files stay in each browser as before.
+  storage: { enabled: true, bucket: 'tracker-prod-73a87.firebasestorage.app' },
   // The Firestore collection each environment's workspaces live in.
   collections: { prod: 'workspaces', dev: 'workspaces_dev' },
 };

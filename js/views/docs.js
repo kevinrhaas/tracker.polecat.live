@@ -322,6 +322,10 @@ function topics(){ return [
     <span class="mono">quota</span> event when it fills up). That blob stays text-only and
     portable for export/import because binaries live elsewhere.</p>
     <h3>Attachments</h3>
+    <p>In a shared cloud workspace, files are stored in <b>Firebase Cloud Storage</b>
+    (<span class="mono">js/cloudfiles.js</span>) so everyone in the workspace can open them; only
+    the workspace's members can read or change its files, and each browser keeps a copy as a cache.
+    Outside a cloud workspace, files stay in this browser, as described next.</p>
     <p>File bytes are stored in <b>IndexedDB</b> (<span class="mono">js/idb.js</span>, database
     <span class="mono">jt-files</span>), keyed by the attachment's id — a job's
     <span class="mono">attachments</span> array only ever holds metadata (name, size, type, tags,
