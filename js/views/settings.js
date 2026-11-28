@@ -15,9 +15,9 @@ import { COLUMNS, encodeViewShare } from './shared.js';
 import { PALETTES, MODES, getTheme, setTheme, setReduceMotion } from '../../vendor/polecat-shell/theme.js';
 import { startTour } from '../tour.js';
 import { APP_VERSION, LATEST, RELEASE, openWhatsNew } from '../changelog.js';
-import { REMOTE_SOURCES, sourceById } from '../sources/index.js';
-import { SCHEMA_VERSION } from '../sources/schema.js';
-import { syncState, pullNow, disconnect, connectPush, connectAdopt, currentConfig } from '../sync.js';
+import { syncState, pullNow, disconnect, currentConfig, workspaceInfo, switchWorkspace, availableWorkspaces } from '../sync.js';
+import { authMode, currentAccount, signOut, resendVerification, METHOD_LABEL } from '../auth.js';
+import { setMembers } from '../sources/firebase.js';
 
 // Which section / pick-list is open. Module-level so a global re-render
 // (triggered by a 'meta' change) restores the same spot.
@@ -446,14 +446,14 @@ export function renderSettings(view, ctx, params={}){
 
     return [
       block('Team members', null, [list, add]),
-      callout('These people power assignment, ownership, approvals, and comment attribution. Access is token-based right now — there is no per-user login yet, so anyone with a link acts as the display name set under Appearance.', 'info', 'users'),
+      callout('These people power assignment, ownership, approvals, and comment attribution. Who can open the workspace is set in Settings → Data source (sign-in with Google, Microsoft, or email); comments are signed with your display name, or your account name if you have not set one.', 'info', 'users'),
     ];
   }
 
   // ================= Configuration & credentials ========================
   function secConfig(){
     const cfg = Store.config();
-    cfg.credentials ||= []; cfg.databases ||= [];
+    cfg.credentials ||= [];
 
     // ---- shared credentials ----
     const credList = el('div',{class:'meta-list'});
@@ -462,24 +462,10 @@ export function renderSettings(view, ctx, params={}){
     const addCred = el('button',{class:'btn primary', style:'margin-top:14px', html:icon('plus',15)+' Add credential',
       onclick:()=>editCredential(null)});
 
-    // ---- database profiles ----
-    const dbList = el('div',{class:'meta-list'});
-    cfg.databases.forEach(d=>dbList.append(dbRow(d)));
-    if(!cfg.databases.length) dbList.append(el('span',{class:'muted tiny', text:'No connection profiles.'}));
-    const addDb = el('button',{class:'btn primary', style:'margin-top:14px', html:icon('plus',15)+' Add profile',
-      onclick:()=>editDatabase(null)});
-
     return [
       block('Shared credentials', 'Named API keys and connections (e.g. a Microsoft Forms link) reused across the app.',
         [credList, addCred]),
       callout('Credentials are stored only in this browser’s local storage, unencrypted. Anyone with access to this device can read them — don’t store production secrets here.', 'warn', 'warn'),
-      block('Database connection profiles', 'Local-first today; a remote SQLite / PostgreSQL sync layer is a documented future phase. Profiles are saved locally.',
-        [dbList, addDb]),
-      callout(el('span',{},[
-        document.createTextNode('“Test connection” describes the intended sync behavior without making any network call. '),
-        el('span',{class:'link', role:'button', tabindex:'0', text:'Read the backend roadmap →',
-          onclick:()=>ctx.go('docs')}),
-      ]), 'info', 'db'),
     ];
   }
 
@@ -547,72 +533,11 @@ export function renderSettings(view, ctx, params={}){
       ] });
   }
 
-  function dbRow(d){
-    const info = el('div',{class:'grow', style:'min-width:0'});
-    info.append(el('div',{style:'font-weight:600', text:d.name||'Untitled profile'}));
-    info.append(el('div',{class:'tiny muted', style:'display:flex;gap:8px;flex-wrap:wrap;margin-top:3px;align-items:center'},[
-      el('span',{class:'chip', text:d.engine||'SQLite'}),
-      el('span',{class:'mono', text:d.url||'—'}),
-      el('span',{text:d.status||'Not connected'}),
-    ]));
-    const test = el('button',{class:'btn sm ghost', html:icon('bolt',15)+' Test', title:'Test connection', onclick:()=>testConnection(d)});
-    const edit = el('button',{class:'btn icon sm ghost', html:icon('edit',15), title:'Edit', 'aria-label':`Edit ${d.name}`, onclick:()=>editDatabase(d)});
-    const del = el('button',{class:'btn icon sm danger', html:icon('trash',15), title:'Remove', 'aria-label':`Remove ${d.name}`,
-      onclick:async()=>{ if(await confirmDialog({ title:'Remove profile?', message:`Delete “${d.name}”.`, okText:'Remove', danger:true })){
-        const cfg=Store.config(); cfg.databases=cfg.databases.filter(x=>x.id!==d.id); Store.save(); mount(); } }});
-    return el('div',{class:'meta-item'},[ info, el('div',{class:'mi-btns'},[test, edit, del]) ]);
-  }
-
-  function editDatabase(existing){
-    const model = existing ? JSON.parse(JSON.stringify(existing))
-      : { id:uuid(), name:'', engine:'SQLite', url:'', status:'Not connected' };
-    const nameI = el('input',{class:'input', placeholder:'e.g. Production data'}); nameI.value = model.name||'';
-    const engS = el('select',{class:'input'});
-    ['SQLite','PostgreSQL','Remote file'].forEach(k=>{ const o=el('option',{value:k, text:k}); if(k===model.engine) o.selected='selected'; engS.append(o); });
-    const urlI = el('input',{class:'input', placeholder:'sqlite:///data.db · postgres://… · https://…'}); urlI.value = model.url||'';
-
-    const dlg = modal({ title: existing?'Edit connection profile':'Add connection profile', icon:icon('db'),
-      body:[
-        field('Name', nameI),
-        field('Engine', engS),
-        field('Source / URL', urlI, 'A file path, connection string, or remote file URL. Not contacted — sync is a future phase.'),
-      ],
-      foot:[
-        el('button',{class:'btn', text:'Cancel', onclick:()=>dlg.hide()}),
-        el('button',{class:'btn primary', text:'Save', onclick:()=>{
-          model.name = nameI.value.trim(); model.engine = engS.value; model.url = urlI.value.trim();
-          if(!model.name){ toast('Give the profile a name',{kind:'err'}); return; }
-          const cfg = Store.config(); cfg.databases ||= [];
-          const i = cfg.databases.findIndex(x=>x.id===model.id);
-          if(i>=0) cfg.databases[i]=model; else cfg.databases.push(model);
-          Store.save(); dlg.hide(); toast('Profile saved',{kind:'ok'}); mount();
-        }}),
-      ] });
-  }
-
-  // Explains the *intended* test behavior — no network call is made.
-  function testConnection(p){
-    const body = el('div');
-    body.innerHTML = `
-      <p class="muted" style="margin-top:0">Remote database sync is a documented <b>future phase</b> — JobTracker is local-first today, so no network request was made.</p>
-      <p style="font-weight:600;margin:0 0 6px">When enabled, “Test connection” will:</p>
-      <ol style="margin:0;padding-left:18px;color:var(--text-2);font-size:13px;line-height:1.7">
-        <li>Inspect the source (<span class="mono">${escapeHtml(p.engine||'')}</span> at <span class="mono">${escapeHtml(p.url||'—')}</span>).</li>
-        <li>If it already contains the required tables, connect and sync.</li>
-        <li>If it’s empty, offer to create the schema — and optionally seed demo data.</li>
-      </ol>`;
-    const dlg = modal({ title:`Test — ${p.name||'profile'}`, icon:icon('db'), body,
-      foot:[
-        el('button',{class:'btn ghost', text:'Backend roadmap →', onclick:()=>{ dlg.hide(); ctx.go('docs'); }}),
-        el('button',{class:'btn primary', text:'Got it', onclick:()=>dlg.hide()}),
-      ] });
-  }
-
   // ================= Data & privacy =====================================
   function secData(){
     // export
     const exportBtn = el('button',{class:'btn', html:icon('download',16)+' Export workspace', onclick:()=>{
-      download(`jobtracker-${isoDate(Date.now())}.json`, JSON.stringify(Store.exportAll(), null, 2), 'application/json');
+      download(`tracker-${isoDate(Date.now())}.json`, JSON.stringify(Store.exportAll(), null, 2), 'application/json');
       toast('Workspace exported',{kind:'ok'});
     }});
     // import (single file → merge)
@@ -624,7 +549,7 @@ export function renderSettings(view, ctx, params={}){
           message:'Merge this file into your current workspace? Jobs with matching ids are overwritten.', okText:'Import' })){
           Store.importAll(blob, { merge:true }); toast('Workspace imported',{kind:'ok'});
         }
-      }catch{ toast('Import failed',{ body:'That file is not a valid JobTracker export.', kind:'err' }); }
+      }catch{ toast('Import failed',{ body:'That file is not a valid Tracker export.', kind:'err' }); }
       fileInput.value='';
     }});
     const importBtn = el('button',{class:'btn', html:icon('upload',16)+' Import file', onclick:()=>fileInput.click()});
@@ -750,130 +675,103 @@ export function renderSettings(view, ctx, params={}){
   function shortDate(d){ if(!d) return ''; return ' · ' + String(d).replace(/,\s*\d?\d:\d\d\s*[AP]M/,'').replace(/\s*CT$/,''); }
 
   // ---- sections registry ----------------------------------------------
-  // ================= Data source (pluggable backend / sync) =============
+  // ================= Data source (Firebase workspace) ====================
   function secDataSource(){
     const st = syncState();
+    const account = currentAccount();
+    const mode = authMode();
+    const info = workspaceInfo();
     const wrap = el('div');
 
     const statusChip = el('span',{class:'chip', text:
       st.status==='local' ? 'Local only' :
-      st.status==='error' ? `${st.label} · error` :
-      st.isRemote ? `${st.label} · ${st.status==='connected'?'synced':st.status}` : st.label });
+      st.status==='error' ? 'Firebase · error' :
+      st.status==='conflict' ? 'Firebase · conflict' :
+      `Firebase · ${st.status==='connected'?'synced':st.status}` });
 
     const body = el('div',{style:'margin-top:12px'});
-    if(st.isRemote){
-      body.append(el('p',{},[ document.createTextNode('Connected to '), el('b',{text:st.label}),
-        document.createTextNode('. Every change is mirrored up automatically — open JobTracker on another device (with the same connection) to pick up the same jobs.') ]));
+    if(mode.mode!=='on'){
+      body.append(el('p',{class:'muted', text:'Your workspace is stored only in this browser. Sign-in and the shared Firebase workspace run on the live site (tracker.polecat.live); this copy of the app is local-only.'}));
+    } else if(!account){
+      body.append(el('p',{class:'muted', text:'You chose to work offline, so this workspace is stored only in this browser. Reload and sign in to open your team’s shared workspace.'}),
+        el('button',{class:'btn primary', html:`${icon('shield',15)} Sign in`, onclick:()=>location.reload()}));
+    } else {
+      body.append(el('p',{},[ document.createTextNode('Signed in as '), el('b',{text:account.email||account.name||'you'}),
+        document.createTextNode(` with ${METHOD_LABEL[account.method]||account.method}.`),
+        mode.stage==='dev' ? el('span',{class:'chip tiny', style:'margin-left:8px', text:'Dev project'}) : null ]));
+      if(account.method==='password' && !account.verified){
+        body.append(callout(el('span',{},[
+          document.createTextNode('Verify your email to open workspaces other people share with you. '),
+          el('span',{class:'link', role:'button', tabindex:'0', text:'Send the link again', onclick:async()=>{
+            try{ await resendVerification(); toast('Verification email sent',{kind:'ok'}); }catch(e){ toast('Could not send it',{ body:e.message, kind:'err' }); } }}),
+        ]), 'warn', 'warn'));
+      }
+      if(st.isRemote){
+        body.append(el('p',{},[ document.createTextNode('Workspace: '), el('b',{text:info?.name||'Workspace'}),
+          info && info.owner!==account.uid && info.ownerEmail ? el('span',{class:'muted', text:` · shared by ${info.ownerEmail}`}) : null,
+          document.createTextNode('. Every change is saved to Firebase and shared with everyone who has access.') ]));
+      }
       if(st.lastError) body.append(el('div',{class:'callout', style:'border-color:var(--danger,#ef4444)'}, el('span',{text:st.lastError})));
       body.append(el('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px'},[
-        el('button',{class:'btn', html:`${icon('history',15)} Sync now`, onclick:async()=>{ toast('Syncing…',{ms:1200}); await pullNow(); ctx.refresh(); }}),
-        el('button',{class:'btn', html:`${icon('edit',15)} Edit connection`, onclick:()=>openConnect(sourceById(st.sourceId), currentConfig())}),
-        el('button',{class:'btn ghost', html:`${icon('close',15)} Disconnect`, onclick:()=>{ disconnect(); toast('Disconnected — back to local only',{kind:'ok'}); ctx.refresh(); }}),
+        st.isRemote ? el('button',{class:'btn', html:`${icon('history',15)} Sync now`, onclick:async()=>{ toast('Syncing…',{ms:1200}); await pullNow(); ctx.refresh(); }}) : null,
+        el('button',{class:'btn', html:`${icon('db',15)} Switch workspace`, onclick:openSwitch}),
+        el('button',{class:'btn ghost', html:`${icon('close',15)} Sign out`, onclick:async()=>{
+          if(await confirmDialog({ title:'Sign out?', message:'This browser keeps its copy of the jobs; sign in again to keep syncing.', okText:'Sign out' })){ disconnect(); await signOut(); } }}),
       ]));
-    } else {
-      body.append(el('p',{class:'muted', text:'Your workspace is stored only in this browser. Connect a shared database to make it durable and let the team see the same jobs — no server to run.'}));
-      const grid = el('div',{class:'src-grid'});
-      REMOTE_SOURCES.forEach(src=>{
-        const c = el('button',{class:'src-card', type:'button', onclick:()=>openConnect(src, null)});
-        c.append(
-          el('div',{class:'src-ic', style:`color:${src.accent}`, html:icon(src.icon||'db',22)}),
-          el('div',{style:'min-width:0'},[ el('div',{class:'src-name', text:src.label}), el('div',{class:'src-blurb', text:src.blurb}) ]),
-        );
-        grid.append(c);
-      });
-      body.append(grid);
     }
+    const blocks = [block('Data source', 'Where this workspace is stored. Signed in, it lives in your team’s Firebase workspace and syncs automatically.', [statusChip, body])];
 
-    wrap.append(block('Data source', 'Where this workspace is stored. Local by default — connect a database to make it durable and shared.', [statusChip, body]));
+    // Who has access — the owner manages the member list.
+    if(account && st.isRemote && info){
+      const owner = info.owner===account.uid;
+      const list = el('div',{class:'meta-list'});
+      list.append(el('div',{class:'meta-item'},[ el('div',{class:'grow'},[ el('div',{style:'font-weight:600', text:info.ownerEmail||'Owner'}), el('div',{class:'tiny muted', text:'Owner'}) ]) ]));
+      (info.members||[]).forEach(m=>{
+        list.append(el('div',{class:'meta-item'},[
+          el('div',{class:'grow'},[ el('div',{style:'font-weight:600', text:m}), el('div',{class:'tiny muted', text:'Member'}) ]),
+          owner ? el('div',{class:'mi-btns'},[ el('button',{class:'btn icon sm danger', html:icon('trash',15), title:'Remove', 'aria-label':`Remove ${m}`,
+            onclick:async()=>{ if(await confirmDialog({ title:'Remove access?', message:`${m} will no longer be able to open this workspace.`, okText:'Remove', danger:true })){
+              await saveMembers((info.members||[]).filter(x=>x!==m)); } }}) ]) : null,
+        ]));
+      });
+      const kids = [list];
+      if(owner){
+        const emailI = el('input',{class:'input', type:'email', placeholder:'teammate@agency.com', 'aria-label':'Teammate email'});
+        kids.push(el('form',{class:'field-row', style:'margin-top:14px', onsubmit:async e=>{
+          e.preventDefault(); const v=emailI.value.trim().toLowerCase();
+          if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){ toast('That email does not look right',{kind:'err'}); return; }
+          await saveMembers([...(info.members||[]), v]);
+        }},[ emailI, el('button',{class:'btn primary', type:'submit', html:icon('plus',15)+' Give access'}) ]));
+      }
+      blocks.push(block('Who has access', owner
+        ? 'Add a teammate’s email. They sign in to Tracker with Google, Microsoft, or that email, and land in this workspace.'
+        : 'The owner manages who can open this workspace.', kids));
+    }
+    wrap.append(...blocks);
     return [wrap];
 
-    // The connect / edit dialog for a remote source.
-    function openConnect(src, prefill){
-      if(!src) return;
-      const inputs = {};
-      const fbody = [ el('p',{class:'muted tiny', text:src.blurb}) ];
-      src.fields.forEach(f=>{
-        const inp = el('input',{class:'input', type:f.type==='password'?'password':'text', placeholder:f.placeholder||'', spellcheck:'false', value:(prefill&&prefill[f.key])||''});
-        inputs[f.key] = inp;
-        fbody.push(field(f.label, inp, f.hint||''));
+    async function saveMembers(next){
+      try{ await setMembers(currentConfig(), next); await pullNow(); toast('Access updated',{kind:'ok'}); mount(); }
+      catch(e){ toast('Could not update access',{ body:e.message, kind:'err' }); }
+    }
+
+    async function openSwitch(){
+      let list = [];
+      try{ list = await availableWorkspaces(account); }catch(e){ toast('Could not list workspaces',{ body:e.message, kind:'err' }); return; }
+      const cur = currentConfig()?.workspaceId;
+      const rows = el('div',{class:'meta-list'});
+      if(!list.length) rows.append(el('span',{class:'muted tiny', text:'No other workspaces yet.'}));
+      list.forEach(w=>{
+        rows.append(el('div',{class:'meta-item'},[
+          el('div',{class:'grow'},[ el('div',{style:'font-weight:600', text:w.name}), el('div',{class:'tiny muted', text: w.own ? 'Yours' : `Shared by ${w.ownerEmail||'someone'}`}) ]),
+          w.id===cur ? el('span',{class:'chip tiny', text:'Open'}) : el('button',{class:'btn sm', text:'Open', onclick:async()=>{
+            m.hide(); toast('Opening…',{ms:1200});
+            try{ await switchWorkspace(w.id); toast(`Opened ${w.name}`,{kind:'ok'}); }catch(e){ toast('Could not open it',{ body:e.message, kind:'err' }); }
+            ctx.refresh(); }}),
+        ]));
       });
-      if(src.docsUrl) fbody.push(el('a',{class:'link tiny', href:src.docsUrl, target:'_blank', rel:'noopener', text:'Where do I get these? →'}));
-      const status = el('div',{class:'tiny', style:'margin-top:8px;min-height:1.2em;color:var(--text-2)'});
-      fbody.push(status);
-      const setErr = m=>{ status.textContent=m; status.style.color='var(--danger,#ef4444)'; };
-      const setInfo= m=>{ status.textContent=m; status.style.color='var(--text-2)'; };
-
-      const connectBtn = el('button',{class:'btn primary', text:'Test & connect', onclick:go});
-      const { hide } = modal({ title:`Connect ${src.label}`, icon:icon(src.icon||'db'), body:fbody,
-        foot:[
-          el('button',{class:'btn', text:'Cancel', onclick:()=>hide()}),
-          connectBtn,
-        ] });
-
-      // One connect flow at a time: a double-click must never provision or
-      // adopt twice in parallel.
-      let busy = false;
-      async function go(){
-        if(busy) return;
-        busy = true; connectBtn.disabled = true; connectBtn.textContent = 'Connecting…';
-        try{ await run(); }
-        finally{ busy = false; connectBtn.disabled = false; connectBtn.textContent = 'Test & connect'; }
-      }
-      async function run(){
-        const cfg = {}; src.fields.forEach(f=>cfg[f.key]=inputs[f.key].value.trim());
-        setInfo('Testing the connection…');
-        const t = await src.test(cfg);
-        if(!t.ok) return setErr('Could not connect: '+t.error);
-        setInfo('Checking the database…');
-        let p; try{ p = await src.probe(cfg); }catch(e){ return setErr('Probe failed: '+e.message); }
-        if(p.state==='empty'){
-          setInfo('Empty database — creating tables and uploading your current jobs…');
-          const prov = await src.provision(cfg, Store.snapshot());
-          if(prov.ok===false) return setErr('Setup failed: '+prov.error);
-          try{ await connectPush(src.id, cfg); }catch(e){ return setErr('Upload failed: '+e.message); }
-          hide(); toast('Connected — your jobs now live in the database',{kind:'ok', ms:3400}); ctx.refresh();
-        } else if(p.state==='polecat' && (p.app==null || p.app==='jobtracker')){
-          // A workspace written by a NEWER schema could be corrupted by this
-          // (older) client's next write-through — block instead of guessing.
-          if(p.schemaVersion && p.schemaVersion > SCHEMA_VERSION)
-            return setErr(`That workspace was written by a newer JobTracker (schema v${p.schemaVersion}; this app speaks v${SCHEMA_VERSION}). Reload this app to update it, then connect.`);
-          const n=(p.tables.find(x=>x.name==='jobs')||{}).count||0;
-          const ok = await confirmAdopt(n);
-          if(!ok) return setInfo('');
-          try{ await connectAdopt(src.id, cfg); }catch(e){ return setErr('Load failed: '+e.message); }
-          hide(); toast('Connected — loaded from the database',{kind:'ok'}); ctx.refresh();
-        } else if(p.state==='polecat'){
-          setErr(`That database belongs to another app ("${p.app}"). Please use a database dedicated to JobTracker.`);
-        } else {
-          const list = p.tables.slice(0,6).map(t=>`${t.name} (${t.count} row${t.count===1?'':'s'})`).join(', ');
-          setErr(`That database already contains other tables — ${list}${p.tables.length>6?', …':''}. Use a fresh, empty database for JobTracker.`);
-        }
-      }
-
-      // The adopt confirmation, with a one-tap local backup: replacing the
-      // browser copy is the one step of this flow you can't undo, so make
-      // "keep a copy first" a first-class button rather than a buried tip.
-      function confirmAdopt(n){
-        return new Promise(resolve=>{
-          let done=false;
-          const finish = v=>{ if(done) return; done=true; resolve(v); m.hide(); };
-          const m = modal({ title:'Load this workspace?', icon:icon('db'),
-            body: el('div',{},[
-              el('p',{text:`This database already has a JobTracker workspace (${n} job${n===1?'':'s'}). Connecting will replace what's in this browser with it, then keep the two in sync. Your current local data isn't uploaded.`}),
-              el('p',{class:'muted tiny', text:'Want a safety copy of what’s in this browser right now? Download a backup first — you can re-import it anytime from Settings → Data & privacy.'}),
-            ]),
-            foot:[
-              el('button',{class:'btn', text:'Cancel', onclick:()=>finish(false)}),
-              el('button',{class:'btn', html:`${icon('download',15)} Download backup`, onclick:()=>{
-                download(`jobtracker-backup-${isoDate(Date.now())}.json`, JSON.stringify(Store.exportAll(), null, 2), 'application/json');
-                toast('Backup downloaded',{kind:'ok', ms:1800});
-              }}),
-              el('button',{class:'btn primary', text:'Load & connect', onclick:()=>finish(true)}),
-            ],
-            onClose:()=>finish(false),
-          });
-        });
-      }
+      const m = modal({ title:'Switch workspace', icon:icon('db'), body:[rows],
+        foot:[ el('button',{class:'btn primary', text:'Done', onclick:()=>m.hide()}) ] });
     }
   }
 
@@ -894,7 +792,7 @@ export function renderSettings(view, ctx, params={}){
     view.innerHTML='';
     view.append(el('div',{class:'section-head'},[
       el('h2',{text:'Settings'}),
-      el('span',{class:'sub', text:'Personalize JobTracker and manage your workspace.'}),
+      el('span',{class:'sub', text:'Personalize Tracker and manage your workspace.'}),
     ]));
 
     const layout = el('div',{class:'settings-layout'});

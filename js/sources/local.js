@@ -30,7 +30,7 @@ function dbToSnapshot(d){
     favorites: d.favorites||[], recents: d.recents||[], audit: d.audit||[],
     defaultViewId: d.defaultViewId ?? null, nextJobNumber: d.nextJobNumber||14800,
     activeDashboardId: d.activeDashboardId ?? null,
-    config: { credentials:(d.config&&d.config.credentials)||[], databases:(d.config&&d.config.databases)||[] },
+    config: { credentials:(d.config&&d.config.credentials)||[] },
   };
   return snap;
 }

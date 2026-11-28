@@ -1,6 +1,6 @@
-# Third-party notices — JobTracker (jobtracker.polecat.live)
+# Third-party notices — Tracker (tracker.polecat.live)
 
-JobTracker is open source under the **GPL-3.0** license and is built as a
+Tracker is open source under the **GPL-3.0** license and is built as a
 static, no-build-step web app. It bundles **no third-party runtime
 libraries**: the UI is first-party code plus a vendored copy of the
 **Polecat Shell** (`vendor/polecat-shell/`), part of the Polecat suite
@@ -8,6 +8,8 @@ libraries**: the UI is first-party code plus a vendored copy of the
 
 ## Optional external services
 
-JobTracker can mirror your data to **Turso (libSQL HTTP)** if you connect it,
-using credentials you provide; it bundles none of their code and stores your
-configuration in your browser's local storage only.
+Tracker signs people in with **Firebase Authentication** (Google, Microsoft,
+or email and password) and keeps the team's shared workspace in **Cloud
+Firestore**, both Google services. The Firebase web SDK is loaded at runtime
+from Google's CDN (`www.gstatic.com/firebasejs/`, Apache-2.0); it is not
+bundled in this repository.

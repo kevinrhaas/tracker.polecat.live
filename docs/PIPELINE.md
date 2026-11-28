@@ -1,6 +1,6 @@
 # The promotion pipeline — dev → stage → main (prod)
 
-JobTracker is the fleet's **pilot** for staged delivery (chosen because its
+Tracker is the fleet's **pilot** for staged delivery (chosen because its
 `/v/<n>/` snapshot machinery already solved subpath assembly and its smoke
 suite is fast). Once proven here, the pattern templates to the rest of the
 fleet via polecat-platform. This replaces "merge to main IS ship" **for

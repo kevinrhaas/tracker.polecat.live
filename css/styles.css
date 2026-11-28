@@ -1,5 +1,5 @@
 /* =========================================================================
-   JobTracker — ADA Agency · design system
+   Tracker — ADA Agency · design system
    Shares the polecat/relay/manager look & feel (aurora dark default,
    collapsible rail nav) with an ADA-brand palette. Six themes:
    ADA + Polecat, each Dark / Light / System. No build step, no framework.
@@ -554,6 +554,18 @@ tr:hover .row-actions{opacity:1}
 .gate-card h1{font-size:24px}
 .gate-card .input{text-align:left}
 .gate-err{color:var(--danger);font-size:13px}
+/* Sign-in card (js/auth.js): Google / Microsoft buttons, then the email form. */
+.signin-card .signin-btn{width:100%;justify-content:center;gap:10px;min-height:44px;font-weight:600}
+.signin-card .signin-stage{align-self:center}
+.signin-or{display:flex;align-items:center;gap:10px;margin:2px 0}
+.signin-or::before,.signin-or::after{content:"";flex:1;height:1px;background:var(--border)}
+.signin-form{display:flex;flex-direction:column;gap:10px}
+.signin-form .input{min-height:44px}
+.signin-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px}
+.signin-links button.link{background:none;border:0;padding:6px 2px;cursor:pointer;font:inherit;color:var(--brand-2,var(--brand))}
+.signin-links button.link[hidden]{display:none}
+.signin-msg:empty{display:none}
+.signin-msg.ok{color:var(--success)}
 .hide{display:none!important}
 
 /* Kiosk / intake-only form (views/intake.js) — like the gate, but taller and

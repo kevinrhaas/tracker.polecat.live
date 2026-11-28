@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------
-// icons.js — JobTracker's icon family over the Polecat Shell registry.
+// icons.js — Tracker's icon family over the Polecat Shell registry.
 //
 // The generic UI set (nav, controls, status) now comes from the vendored
 // shell — it was ported to the platform from this file verbatim, so glyphs

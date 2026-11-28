@@ -1,4 +1,4 @@
-// app.js — main controller: boot, invite gate, routing, topbar, global glue.
+// app.js — main controller: boot, sign-in gate, routing, topbar, global glue.
 import { Store } from './store.js';
 import { Access } from './access.js';
 import { applyTheme, toggleMode, effectiveMode, configure as configureTheme, setReduceMotion } from '../vendor/polecat-shell/theme.js';
@@ -29,7 +29,8 @@ import { openSearch } from './views/search.js';
 import { openQuickAdd } from './views/quickadd.js';
 import { openShortcuts } from './shortcuts.js';
 import { buildNotifBell } from './notifications.js';
-import { initSync, syncState, onSync } from './sync.js';
+import { initSync, connectCloud, syncState, onSync } from './sync.js';
+import { authMode, signInGate, currentAccount } from './auth.js';
 import { openConflictDialog } from './conflict.js';
 
 const TITLES = { home:'Dashboard', inventory:'Jobs', board:'Board', calendar:'Calendar', timeline:'Timeline', campaigns:'Campaigns', metrics:'Metrics', reports:'Reports', documents:'Documents', import:'Import', docs:'Documentation', admin:'Admin', settings:'Settings' };
@@ -54,7 +55,7 @@ let currentSection='home', currentParams={};
 })();
 
 async function boot(){
-  // Shell theme module: keep JobTracker's historical storage key + palettes
+  // Shell theme module: keep Tracker's historical storage key + palettes
   // (configure() must run before the first applyTheme()).
   configureTheme({ storageKey:'jt.theme.v1', defaultTheme:'ada:dark', palettes:[
     { key:'ada',     label:'Agency',  hint:'Agency violet / magenta / teal' },
@@ -64,14 +65,28 @@ async function boot(){
   // key (true = force on; null = follow the OS preference).
   setReduceMotion(Store.settings().reduceMotion ? true : null);
   applyTheme();
+  // ?token= links still work: a kiosk / intake link opens the request form,
+  // and the admin key unlocks Admin.
   const gate = await Access.init();
-  if(!gate.granted){ renderGate(gate.inviteError); return; }
   if(Access.isIntake()){ renderIntakeKiosk(); return; }
 
-  // Restore a saved data-source connection (pull the remote as the source of
-  // truth) before we render, so a connected workspace shows its shared data
-  // from the first paint. Falls back to the local copy on any error.
-  await initSync();
+  const firebase = authMode();
+  if(firebase.mode === 'on'){
+    // Sign in (Google, Microsoft, or email), then open the team's workspace
+    // before the first paint, so it shows shared data from the start. Any
+    // failure leaves the app usable on the local copy (see sync.js).
+    const signed = await signInGate($('#app'));
+    if(signed.account){
+      await connectCloud({ account:signed.account, projectId:firebase.project.projectId, confirmReplace });
+    } else {
+      await initSync();
+    }
+  } else {
+    // Firebase off for this page (a local serve, the smoke test): the
+    // original invite-token gate and local-only storage.
+    if(!gate.granted){ renderGate(gate.inviteError); return; }
+    await initSync();
+  }
 
   // deep-link: #job/<id-or-number> or #focus/<id-or-number>
   handleJobHash();
@@ -110,7 +125,7 @@ function buildShell(){
   app.innerHTML='';
   const tb = ensureTopbarNodes();
   const shell = initShell({
-    app: { id:'jobtracker', name:'JobTracker', icon: icon('briefcase',22) },
+    app: { id:'jobtracker', name:'Tracker', icon: icon('briefcase',22) },
     sections: SECTIONS
       .filter(s => s.group || !s.pref || Store.settings()[s.pref])
       .map(s => s.group ? s : { ...s, icon: icon(s.icon) }),
@@ -194,9 +209,9 @@ function localModeChip(){
     const st = syncState();
     if(st.status==='conflict'){ openConflictDialog(ctx); return; }
     const body = st.isRemote && st.status!=='error' ? [
-      el('p',{},[ document.createTextNode('This workspace is connected to '), el('b',{text:st.label}),
-        document.createTextNode(' — your jobs are saved to a shared database and mirror across everyone connected to it.') ]),
-      el('p',{class:'muted', text:'Manage or disconnect the connection in Settings → Data source.'}),
+      el('p',{},[ document.createTextNode('This workspace is saved to '), el('b',{text:st.label}),
+        document.createTextNode(' — every change is shared with everyone who signs in to it.') ]),
+      el('p',{class:'muted', text:'See who has access, or switch workspace, in Settings → Data source.'}),
     ] : [
       el('p',{text:'Your jobs are stored only in this browser, on this device. That means:'}),
       el('ul',{class:'local-list'},[
@@ -204,7 +219,7 @@ function localModeChip(){
         el('li',{text:'Clearing your browser data — or switching browser or device — loses everything stored here.'}),
         el('li',{text:'Keep a backup: Settings → Data & privacy → Export saves your whole workspace to a file.'}),
       ]),
-      el('p',{class:'muted', text:'Make it durable and shared: connect a database in Settings → Data source (no server to run).'}),
+      el('p',{class:'muted', text: authMode().mode==='on' ? 'Make it durable and shared: sign in from Settings → Data source.' : 'Sign-in and the shared Firebase workspace are on at the live site.'}),
     ];
     const { hide } = modal({ title: st.isRemote && st.status!=='error' ? 'Synced' : 'You’re in Local mode',
       icon:icon(st.isRemote && st.status!=='error'?'check':'warn'), body,
@@ -226,7 +241,7 @@ function go(section, params={}){
   if(!RENDERERS[section]) section='home';
   currentSection=section; currentParams=params;
   if(location.hash.replace('#','').split('/')[0]!==section) location.hash=section;
-  topTitle.textContent=TITLES[section]||'JobTracker';
+  topTitle.textContent=TITLES[section]||'Tracker';
   window.__rail.setActive(section);
   // On phone widths the rail is an overlay drawer — navigating closes it.
   // (Keep in sync with the shell's 860px drawer breakpoint.)
@@ -276,7 +291,7 @@ function newJob(patch={}){
   toast('Job '+j.jobNumber+' created',{kind:'ok'});
   openJob(j.id, ctx);
 }
-function currentActor(){ return Store.settings().actor || (Access.isAdmin()?'Admin':(Access.info()?.label||'Guest')); }
+function currentActor(){ const a=currentAccount(); return Store.settings().actor || a?.name || a?.email || (Access.isAdmin()?'Admin':(Access.info()?.label||'Guest')); }
 
 // ---- undo / redo ---------------------------------------------------------
 function doUndo(){ const op=Store.undo(); if(op) toast('Undid: '+op.label,{kind:'info'}); else toast('Nothing to undo'); }
@@ -338,19 +353,45 @@ function wireEvents(){
   });
 }
 
-// ---- invite-only gate ----------------------------------------------------
+// ---- first link of this browser to a cloud workspace ------------------------
+// Asked once, before a shared workspace replaces jobs that only ever lived in
+// this browser. Offers a backup download first.
+function confirmReplace(n){
+  return new Promise(resolve=>{
+    let done=false;
+    const finish = v=>{ if(done) return; done=true; resolve(v); m.hide(); };
+    const m = modal({ title:'Open your team’s workspace?', icon:icon('db'),
+      body: el('div',{},[
+        el('p',{text:`This browser has ${n} job${n===1?'':'s'} of its own that aren’t in the shared workspace. Opening the workspace replaces them with the team’s jobs on this device.`}),
+        el('p',{class:'muted tiny', text:'Download a backup first to keep them — you can import it into the workspace anytime (Import → upload the file).'}),
+      ]),
+      foot:[
+        el('button',{class:'btn', text:'Stay local for now', onclick:()=>finish(false)}),
+        el('button',{class:'btn', html:`${icon('download',15)} Download backup`, onclick:()=>{
+          const blob = new Blob([JSON.stringify(Store.exportAll(), null, 2)], { type:'application/json' });
+          const a = el('a',{ href:URL.createObjectURL(blob), download:`tracker-backup-${new Date().toISOString().slice(0,10)}.json` });
+          document.body.append(a); a.click(); a.remove();
+        }}),
+        el('button',{class:'btn primary', text:'Open workspace', onclick:()=>finish(true)}),
+      ],
+      onClose:()=>finish(false),
+    });
+  });
+}
+
+// ---- invite-only gate (Firebase off) -----------------------------------------
 function renderGate(errMsg){
   const app=$('#app'); app.innerHTML='';
   const g=el('div',{class:'gate'});
   const card=el('div',{class:'gate-card'});
   card.innerHTML=`
     <div class="gate-logo">${icon('rocket',40)}</div>
-    <h1>JobTracker</h1>
+    <h1>Tracker</h1>
     <p class="muted">Invite-only preview for the agency creative team. Paste your access token or admin token to continue — or open the link someone shared with you.</p>`;
   const ta=el('textarea',{class:'input', rows:'3', placeholder:'Paste access or admin token…', spellcheck:'false'});
   const err=el('div',{class:'gate-err'+(errMsg?'':' hide'), text:errMsg?`That token is ${errMsg}.`:''});
   const btn=el('button',{class:'btn primary', style:'width:100%', html:`${icon('shield')} Unlock`, onclick:enter});
-  const back=el('a',{class:'link tiny', href:'/', text:'← Back to jobtracker.polecat.live'});
+  const back=el('a',{class:'link tiny', href:'/', text:'← Back to tracker.polecat.live'});
   card.append(ta, err, btn, back);
   g.append(card); app.append(g);
   async function enter(){

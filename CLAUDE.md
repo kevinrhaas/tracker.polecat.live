@@ -1,6 +1,6 @@
-# jobtracker.polecat.live — agent guide
+# tracker.polecat.live — agent guide
 
-JobTracker, the agency creative job console. Local-first, vanilla HTML/JS/CSS
+Tracker, the agency creative job console. Local-first, vanilla HTML/JS/CSS
 single-page app (no framework, no build step, ES modules) on GitHub Pages.
 Marketing site at the repo root; the app under `/app/` (boots `js/app.js`).
 Read `.github/self-improve-prompt.md` for the full working ground rules and

@@ -1,7 +1,7 @@
 name: Guard main (auto-revert)
 
 # Last line of defence for the live site (Pages deploys main →
-# jobtracker.polecat.live). On every push to main, syntax-check all JS as ES
+# tracker.polecat.live). On every push to main, syntax-check all JS as ES
 # modules (plus the .github tooling). If main is broken, automatically revert
 # the offending commit and push the revert, so the site self-heals within ~a
 # minute. Smoke tests stay ADVISORY and never gate deploy — self-healing beats
