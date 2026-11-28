@@ -27,10 +27,10 @@ export const FIREBASE = {
   providers: ['google', 'microsoft', 'password'],
   projects: {
     prod: {
-      apiKey: '',
-      authDomain: '',
-      projectId: '',
-      appId: '',
+      apiKey: 'AIzaSyDXBUjzUBeILEFqAaUnCMGAsgFCy0reuE4',
+      authDomain: 'tracker-prod-73a87.firebaseapp.com',
+      projectId: 'tracker-prod-73a87',
+      appId: '1:963143673210:web:1e706537a898d32703e2c3',
     },
     dev: {
       apiKey: 'AIzaSyCe5P8LEPqw3BJB6IMpqEJXc1VQ-hF7_PI',

@@ -8,7 +8,7 @@ workspace in **Cloud Firestore**. The pattern follows 4D Chicago's sign-in
 
 | Project | Project ID | Serves |
 |---|---|---|
-| `tracker-prod` | see `js/firebase-config.js` | production: `/app/` at the site root |
+| `tracker-prod` | `tracker-prod-73a87` | production: `/app/` at the site root |
 | `tracker-dev` | `tracker-dev-ace7e` | the `/dev/` and `/stage/` previews |
 
 `firebaseMode()` in `js/firebase-config.js` picks the project from the path, so
