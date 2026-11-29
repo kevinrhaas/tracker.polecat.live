@@ -39,6 +39,12 @@ export const FIREBASE = {
   // <collection>/<workspaceId>/files/ — rules in docs/FIREBASE.md. Needs the
   // project on the Blaze plan; off, files stay in each browser as before.
   storage: { enabled: true, bucket: 'tracker-prod-73a87.firebasestorage.app' },
+  // Email (docs/FIREBASE.md § Email). Invites go through Tracker's mail
+  // function (firebase/functions), which sends them with Resend from
+  // noreply@mail.tracker.polecat.live — the same approach as the family
+  // albums. Deployed 2026-11-28. Set `function` to false to fall back to
+  // Firebase Authentication's own plain sign-in email for invites.
+  mail: { function: true },
   // The Firestore collection each environment's workspaces live in.
   collections: { prod: 'workspaces', dev: 'workspaces_dev' },
 };
