@@ -77,7 +77,7 @@ export const AUTH_ERRORS = {
   'auth/weak-password': 'Use a password of at least 6 characters.',
   'auth/invalid-email': 'That email does not look right.',
   'auth/too-many-requests': 'Too many tries. Wait a minute, or reset your password.',
-  'auth/quota-exceeded': 'Today’s invite emails are used up (the free Firebase plan sends 5 a day). Try again tomorrow, or tell them to sign in at tracker.polecat.live.',
+  'auth/quota-exceeded': 'Firebase has sent all the sign-in emails it allows today. Try again tomorrow, or tell them to sign in at tracker.polecat.live.',
   'auth/invalid-action-code': 'That invite link has expired or was already used. Sign in below, or ask for a new invite.',
   'auth/expired-action-code': 'That invite link has expired. Sign in below, or ask for a new invite.',
 };
@@ -118,12 +118,11 @@ export async function signOut({ reload = true } = {}){
 }
 
 /**
- * Email an invite to a teammate. Firebase Authentication sends it (an email
- * sign-in link, from the project's own noreply address): no mail app and no
- * other service. The link opens /app/ and signs them straight in with that
- * address, already verified, so they land in the workspace that lists them.
- * The free Spark plan allows 5 of these emails a day for the whole project
- * (docs/FIREBASE.md); past that it throws 'auth/quota-exceeded'.
+ * Email an invite to a teammate the plain way: Firebase Authentication sends
+ * its own sign-in-link email. Used only while the mail function is off
+ * (FIREBASE.mail.function; settings.js otherwise asks the function, which
+ * sends a Tracker-worded invite through Resend). Either link opens the app
+ * with ?invite=<email> and signs them straight in with that address.
  */
 export async function sendInvite(email){
   if(!_fb) throw new Error('Sign in first.');
@@ -138,6 +137,20 @@ export async function sendInvite(email){
     throw said(err, 'The invite email could not be sent.');
   }
   return true;
+}
+
+/**
+ * Who an invite link was for: ?invite=<email> on the app's address, or on the
+ * continueUrl when the link arrives through Firebase's own action page.
+ */
+export function inviteOf(url){
+  let invited = '';
+  try{
+    const u = new URL(url);
+    invited = u.searchParams.get('invite') || '';
+    if(!invited && u.searchParams.get('continueUrl')) invited = new URL(u.searchParams.get('continueUrl')).searchParams.get('invite') || '';
+  }catch{ /* not a URL */ }
+  return invited.trim().toLowerCase();
 }
 
 /** Re-send the verification email to a password account. */
@@ -262,7 +275,7 @@ export async function signInGate(root = document.getElementById('app')){
   let notice = '';
   if(authMod.isSignInWithEmailLink(auth, location.href)){
     const here = new URL(location.href);
-    const invited = (here.searchParams.get('invite') || '').trim().toLowerCase();
+    const invited = inviteOf(here);
     const clean = () => { try{ history.replaceState(null, '', here.pathname + here.hash); }catch{ /* keep it */ } };
     if(auth.currentUser && (auth.currentUser.email || '').toLowerCase() === invited){
       clean();
