@@ -7,7 +7,7 @@
 // online visit is never served stale JS after a deploy (this app ships new
 // builds hourly). The cache only kicks in when the network is unavailable,
 // which is exactly what "installable / offline-capable" needs here.
-const CACHE = 'jt-shell-v17';   // bumped: shared files in Cloud Storage
+const CACHE = 'jt-shell-v18';   // bumped: sign-in pages at /__/auth/ bypass the SW
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -26,6 +26,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Firebase's sign-in helper pages (/__/auth/…) go straight to the network.
+  if (url.pathname.startsWith('/__/')) return;
 
   e.respondWith((async () => {
     try {

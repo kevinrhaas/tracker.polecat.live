@@ -180,6 +180,41 @@ One Azure app registration ("Tracker") serves the project.
 5. Paste both into the Firebase project's Microsoft dialog, enable, Save. The
    secret expires; renew it before then or Microsoft sign-in stops.
 
+## Sign-in on Tracker's address
+
+Google's account chooser says "to continue to <address>", where the address is
+the `authDomain` the page signs in through. Left at the project default it reads
+`tracker-prod-73a87.firebaseapp.com`. Tracker uses Firebase's "self-host the
+helper code" option instead (the family album in kevinrhaas/custom does the same):
+
+- At each deploy, `.github/workflows/deploy.yml` copies the helper pages from
+  `tracker-prod-73a87.firebaseapp.com/__/auth/…` into the site at `/__/auth/`
+  (`handler.html`, `iframe.html`, their scripts) and `/__/firebase/init.json`.
+  They are not committed (`.gitignore`). After deploying it checks both pages
+  answer and warns if not.
+- On the hosts in `FIREBASE.sameSiteAuth` (`tracker.polecat.live`), `js/auth.js`
+  signs in through the page's own address, after checking `/__/auth/handler.js`
+  is really there; if not, it keeps `firebaseapp.com`. The /dev/ and /stage/
+  previews share the root's pages. `sw.js` leaves `/__/` to the network.
+- Google and Microsoft must accept the new return address. **One-time console
+  steps, needed before the first deploy that copies the pages:**
+  1. console.cloud.google.com → project `tracker-prod-73a87` → APIs & Services →
+     Credentials → OAuth 2.0 Client IDs → "Web client (auto created by Google
+     Service)" → Authorized redirect URIs → **Add URI**
+     `https://tracker.polecat.live/__/auth/handler`; Authorized JavaScript origins
+     → `https://tracker.polecat.live`. Keep the firebaseapp.com entries
+     (localhost still uses them). Save.
+  2. portal.azure.com (polecat.live tenant) → App registrations → "Tracker" →
+     Authentication → Web → Redirect URIs → **Add URI**
+     `https://tracker.polecat.live/__/auth/handler`. Keep the old one. Save.
+  3. Firebase → Authentication → Settings → Authorized domains already lists
+     `tracker.polecat.live`.
+
+To have the chooser show a **name** ("Polecat") rather than an address, the
+Google Auth Platform branding for the project needs that app name, a logo,
+`polecat.live` as an authorised domain and a completed brand verification;
+until Google verifies the brand it shows the address.
+
 ## Firestore rules
 
 The rules live in [`firebase/firestore.rules`](../firebase/firestore.rules):
