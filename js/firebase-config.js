@@ -47,7 +47,19 @@ export const FIREBASE = {
   mail: { function: true },
   // The Firestore collection each environment's workspaces live in.
   collections: { prod: 'workspaces', dev: 'workspaces_dev' },
+  // Sign-in served from Tracker's own address (docs/FIREBASE.md § Sign-in on
+  // Tracker's address). On these hosts Google's account chooser says
+  // "continue to tracker.polecat.live" instead of the firebaseapp.com project
+  // address, and Google and Microsoft come back to the same site, which Safari
+  // and iPhones need. deploy.yml copies Firebase's helper pages to /__/auth/ at
+  // every deploy; until they are there the page keeps the firebaseapp.com one.
+  sameSiteAuth: ['tracker.polecat.live'],
 };
+
+/** The sign-in address a page on this host would like to use. Pure, so it is testable. */
+export function authDomainFor(hostname = '', config = FIREBASE){
+  return (config.sameSiteAuth || []).includes(hostname) ? hostname : config.project?.authDomain;
+}
 
 /** Is a project's config complete enough to start Firebase? */
 export function configured(p = {}){
