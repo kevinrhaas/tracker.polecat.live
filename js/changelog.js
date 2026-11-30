@@ -16,16 +16,16 @@ import { initWhatsNew, hasUnseen } from '../vendor/polecat-shell/whatsnew.js';
 
 export const CHANGELOG = [
   {
-    v: null,
+    v: 69,
     title: 'Invites say Tracker by Polecat',
     kind: 'improvement',
-    ts: '',
+    ts: '2026-11-30T21:04:26.726Z',
     items: [
       'Invite emails now come from "Tracker by Polecat", and the subject reads "<you> invited you to Tracker by Polecat". The email still names you and the workspace.',
     ],
   },
   {
-    v: null,
+    v: 68,
     v: 67,
     title: 'Invites come from Tracker',
     kind: 'improvement',
