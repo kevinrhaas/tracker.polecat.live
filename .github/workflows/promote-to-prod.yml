@@ -73,6 +73,12 @@ jobs:
           fi
           V="$(grep -oE 'v:\s*[0-9]+' js/changelog.js | head -1 | grep -oE '[0-9]+')"
           git merge --no-ff origin/stage -m "Promote stage→prod (release v${V}): $COUNT commit(s)"
+          # Entries arrive from dev as `v: null, ts: ''` (nothing stamps them on
+          # dev), so number + stamp them here, before the version is read; else
+          # the release re-freezes the previous number and its tag push fails.
+          node .github/stamp-changelog.mjs
+          git add js/changelog.js
+          git commit -m "Stamp changelog for release" || true
           # Read the (possibly merge-updated) version for the tag + snapshot.
           V="$(grep -oE 'v:\s*[0-9]+' js/changelog.js | head -1 | grep -oE '[0-9]+')"
           node .github/archive-release.mjs

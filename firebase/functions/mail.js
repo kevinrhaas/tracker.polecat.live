@@ -3,14 +3,15 @@
 // (.github/test-mail.mjs). index.js decides who gets them and sends them.
 // Same shape as the family albums' mail (kevinrhaas/custom memories/firebase/functions).
 //
-//   inviteEmail({ to, inviter, workspaceName, link })   "Kevin invited you to Studio jobs on Tracker"
+//   inviteEmail({ to, inviter, workspaceName, link })   "Kevin invited you to Tracker by Polecat"
 //   appUrl(collection, path)                            the page an email's button opens
 //   resendBody(mail)                                    the Resend API body
 //
 // Each email is { to, subject, text, html, replyTo? }.
 // -----------------------------------------------------------------------
 
-export const FROM = 'Tracker <noreply@mail.tracker.polecat.live>';
+export const BRAND = 'Tracker by Polecat';
+export const FROM = `${BRAND} <noreply@mail.tracker.polecat.live>`;
 export const SITE = 'https://tracker.polecat.live';
 
 // The app pages an email may open, per collection: production's workspaces
@@ -35,7 +36,7 @@ function page({ heading, lines, button, link, foot }) {
   const p = (t) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#0c1c2e">${t}</p>`;
   return `<!doctype html><html><body style="margin:0;padding:24px 12px;background:#eef3f9;font-family:'Hanken Grotesk',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #ccdcec;border-radius:14px;padding:28px 24px">
-<p style="margin:0 0 18px;font-size:14px;font-weight:700;letter-spacing:.02em;color:#0071bc">Tracker</p>
+<p style="margin:0 0 18px;font-size:14px;font-weight:700;letter-spacing:.02em;color:#0071bc">${esc(BRAND)}</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#0c1c2e">${esc(heading)}</h1>
 ${lines.map((l) => p(esc(l))).join('\n')}
 <p style="margin:22px 0"><a href="${esc(link)}" style="display:inline-block;background:#0071bc;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-size:16px;font-weight:600">${esc(button)}</a></p>
@@ -50,14 +51,14 @@ ${lines.map((l) => p(esc(l))).join('\n')}
 export function inviteEmail({ to, inviter = {}, workspaceName = '', link }) {
   const who = oneLine(inviter.name) || oneLine(inviter.email) || 'A teammate';
   const ws = oneLine(workspaceName) || 'their workspace';
-  const subject = `${who} invited you to ${ws} on Tracker`;
-  const heading = `You're invited to ${ws}`;
+  const subject = `${who} invited you to ${BRAND}`;
+  const heading = `You're invited to ${BRAND}`;
   const lines = [
-    `${who} gave you access to ${ws}, their team's job tracker.`,
+    `${who} gave you access to ${ws} in Tracker, the job tracker from Polecat.`,
     'Tap the button to open it. It signs you in with this email, so there is no password to set up. Next time, Tracker opens straight away on this phone or computer.',
   ];
   const foot = `The button signs you in for a few hours. After that it still opens Tracker; sign in there with Google, Microsoft, or ${to}.`;
-  const button = `Open ${ws}`;
+  const button = 'Open Tracker';
   const text = [heading, '', ...lines.flatMap((l) => [l, '']), link, '', foot].join('\n');
   return { to, subject, text, html: page({ heading, lines, button, link, foot }), ...(inviter.email ? { replyTo: inviter.email } : {}) };
 }

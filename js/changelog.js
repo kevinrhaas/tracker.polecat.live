@@ -17,9 +17,19 @@ import { initWhatsNew, hasUnseen } from '../vendor/polecat-shell/whatsnew.js';
 export const CHANGELOG = [
   {
     v: null,
-    title: 'Invites come from Tracker',
+    title: 'Invites say Tracker by Polecat',
     kind: 'improvement',
     ts: '',
+    items: [
+      'Invite emails now come from "Tracker by Polecat", and the subject reads "<you> invited you to Tracker by Polecat". The email still names you and the workspace.',
+    ],
+  },
+  {
+    v: null,
+    v: 67,
+    title: 'Invites come from Tracker',
+    kind: 'improvement',
+    ts: '2026-11-29T00:14:53.548Z',
     items: [
       'Invite emails now come from Tracker (noreply@mail.tracker.polecat.live) and say who invited them to which workspace. Replies go to you.',
       'After you send an invite, Tracker tells you whether the email actually went out.',
