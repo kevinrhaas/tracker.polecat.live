@@ -17,7 +17,7 @@
 // sends with every Firestore call; the security rules do the protecting.
 // -----------------------------------------------------------------------
 
-import { FIREBASE, firebaseMode } from './firebase-config.js';
+import { FIREBASE, firebaseMode, authDomainFor } from './firebase-config.js';
 import { el } from '../vendor/polecat-shell/ui.js';
 import { icon } from './icons.js';
 
@@ -35,14 +35,32 @@ let _loading = null;
 let _account = null;
 let _mode = null;
 
+/**
+ * Which address the sign-in pages come from: this site's own (/__/auth/, copied
+ * from Firebase by deploy.yml) when this host is listed in FIREBASE.sameSiteAuth
+ * and those pages are really there, else the project's firebaseapp.com address.
+ * The check keeps sign-in working on a deploy that has not copied them yet.
+ */
+async function signInAddress(project){
+  const own = authDomainFor(location.hostname, FIREBASE);
+  if(!own || own === project.authDomain) return project.authDomain;
+  try{
+    const res = await timeout(fetch('/__/auth/handler.js', { method:'HEAD', cache:'no-store' }), 3000, 'sign-in pages');
+    if(res.ok) return own;
+  }catch{ /* not there: fall back */ }
+  console.info('[Tracker] sign-in pages not on this site yet; using', project.authDomain);
+  return project.authDomain;
+}
+
 function loadFirebase(project){
   _loading ??= (async () => {
-    const [appMod, authMod] = await Promise.all([
+    const [appMod, authMod, authDomain] = await Promise.all([
       import(`${SDK}firebase-app.js`),
       import(`${SDK}firebase-auth.js`),
+      signInAddress(project),
     ]);
     const app = appMod.initializeApp({
-      apiKey: project.apiKey, authDomain: project.authDomain,
+      apiKey: project.apiKey, authDomain,
       projectId: project.projectId, appId: project.appId,
     });
     const auth = authMod.getAuth(app);

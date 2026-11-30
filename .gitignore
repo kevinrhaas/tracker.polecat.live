@@ -3,3 +3,6 @@ package.json
 package-lock.json
 .DS_Store
 !firebase/functions/package.json
+
+# Firebase sign-in helper pages, copied in by deploy.yml
+/__/

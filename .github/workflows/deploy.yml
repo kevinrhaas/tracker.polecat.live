@@ -91,6 +91,40 @@ jobs:
             fi
           done
 
+      # Sign-in on Tracker's own address: serve Firebase's sign-in helper pages
+      # from this site at /__/auth/…, so Google's account chooser says
+      # "continue to tracker.polecat.live" (not the firebaseapp.com project
+      # address) and Google/Microsoft return to the same site, which Safari and
+      # iPhones need. Firebase's documented "self-host helper code" option, fetched
+      # fresh at each deploy so it never goes stale; the same step the family album
+      # uses (kevinrhaas/custom). Not committed (.gitignore). js/auth.js uses them
+      # only when they answer, so a failed copy falls back instead of breaking
+      # sign-in. docs/FIREBASE.md § Sign-in on Tracker's address.
+      - name: Copy Firebase sign-in helper pages
+        env:
+          FIREBASE_AUTH_HOST: tracker-prod-73a87.firebaseapp.com
+        run: |
+          set -euo pipefail
+          mkdir -p __/auth __/firebase
+          get() {
+            code=$(curl -sSL --retry 4 --retry-delay 5 -o "$2" -w '%{http_code}' "https://$FIREBASE_AUTH_HOST/$1" || echo 000)
+            echo "$1 → $code"
+            [ "$code" = 200 ] && return 0
+            rm -f "$2"
+            [ "${3:-}" = optional ] && { echo "::warning::$1 not available ($code); skipped"; return 0; }
+            echo "::error::$1 returned $code"; return 1
+          }
+          # handler and iframe are HTML with no extension; Pages serves x.html at /x.
+          get __/auth/handler        __/auth/handler.html
+          get __/auth/handler.js     __/auth/handler.js
+          get __/auth/experiments.js __/auth/experiments.js optional
+          get __/auth/iframe         __/auth/iframe.html
+          get __/auth/iframe.js      __/auth/iframe.js
+          get __/firebase/init.json  __/firebase/init.json optional
+          for f in __/auth/handler.html __/auth/iframe.html; do grep -qi '<script' "$f" || { echo "::error::$f is not the sign-in page"; exit 1; }; done
+          for f in __/auth/handler.js __/auth/iframe.js; do [ "$(wc -c < "$f")" -gt 10000 ] || { echo "::error::$f looks too small"; exit 1; }; done
+          ls -l __/auth __/firebase
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
@@ -104,3 +138,14 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      # Tracker signs in through these addresses; say loudly if they are not pages.
+      - name: Check sign-in helper pages are live
+        run: |
+          set -u
+          sleep 20
+          for p in __/auth/handler __/auth/iframe; do
+            type=$(curl -fsS --retry 6 --retry-delay 10 -o /dev/null -w '%{content_type}' "https://tracker.polecat.live/$p" || echo none)
+            echo "$p → $type"
+            case "$type" in text/html*) ;; *) echo "::warning::https://tracker.polecat.live/$p is not serving the sign-in page ($type). Sign-in falls back to firebaseapp.com.";; esac
+          done
