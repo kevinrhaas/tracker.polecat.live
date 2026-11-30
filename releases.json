@@ -1,5 +1,11 @@
 [
   {
+    "v": 69,
+    "title": "Invites say Tracker by Polecat",
+    "date": "Aug 6, 2026, 7:15 PM CT",
+    "path": "/v/69/app/"
+  },
+  {
     "v": 67,
     "title": "Invites come from Tracker",
     "date": "Aug 6, 2026, 7:15 PM CT",
@@ -136,11 +142,5 @@
     "title": "Polish: smooth board moves + safe-area insets",
     "date": "Jul 4, 2026, 1:17 PM CT",
     "path": "/v/37/app/"
-  },
-  {
-    "v": 36,
-    "title": "Keyboard-only board mode",
-    "date": "Jul 4, 2026, 12:42 PM CT",
-    "path": "/v/36/app/"
   }
 ]
