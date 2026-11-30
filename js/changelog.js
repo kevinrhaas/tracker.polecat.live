@@ -23,6 +23,10 @@ export const CHANGELOG = [
     items: [
       'Signing in with Google or Microsoft now happens on tracker.polecat.live, so Google\'s account chooser names Tracker\'s address instead of a firebaseapp.com project address.',
       'It also makes sign-in more dependable in Safari and on iPhones.',
+    ],
+  },
+  {
+    v: null,
     title: 'Invites say Tracker by Polecat',
     kind: 'improvement',
     ts: '',
