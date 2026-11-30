@@ -16,17 +16,17 @@ import { initWhatsNew, hasUnseen } from '../vendor/polecat-shell/whatsnew.js';
 
 export const CHANGELOG = [
   {
-    v: null,
+    v: 71,
     title: 'Sign in on Tracker\'s own address',
     kind: 'improvement',
-    ts: '',
+    ts: '2026-11-30T21:22:43.771Z',
     items: [
       'Signing in with Google or Microsoft now happens on tracker.polecat.live, so Google\'s account chooser names Tracker\'s address instead of a firebaseapp.com project address.',
       'It also makes sign-in more dependable in Safari and on iPhones.',
     ],
   },
   {
-    v: null,
+    v: 70,
     v: 69,
     title: 'Invites say Tracker by Polecat',
     kind: 'improvement',
