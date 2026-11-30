@@ -53,7 +53,7 @@ consolidated.)
   address a link that signs them in. Tracker's mail function sends it (see
   **Email** below): Settings writes `invites/<id>` under the workspace, the
   function checks the owner asked and the address is on the member list, makes
-  the sign-in link and sends "<owner> invited you to <workspace> on Tracker".
+  the sign-in link and sends "<owner> invited you to Tracker by Polecat" (from "Tracker by Polecat").
   The toast says whether it went. Clicking the link opens `/app/?invite=…`,
   signs them in with that address (already verified) and drops them into the
   workspace. The envelope next to a member sends it again (at most 3 to one

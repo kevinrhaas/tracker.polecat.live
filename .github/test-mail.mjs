@@ -14,9 +14,11 @@ test('appUrl keeps each collection on its own pages', () => {
   assert.equal(appUrl('nope', ''), 'https://tracker.polecat.live/app/');
 });
 
-test('the invite names who sent it and the workspace, and replies go to them', () => {
+test('the invite comes from Tracker by Polecat, names who sent it and the workspace, and replies go to them', () => {
   const m = inviteEmail({ to: 'pat@example.com', inviter: { name: 'Kevin Haas', email: 'kevin@example.com' }, workspaceName: 'Studio jobs', link: 'https://x.test/l?a=1&b=2' });
-  assert.equal(m.subject, 'Kevin Haas invited you to Studio jobs on Tracker');
+  assert.equal(m.subject, 'Kevin Haas invited you to Tracker by Polecat');
+  assert.match(m.text, /^You're invited to Tracker by Polecat/);
+  assert.match(m.text, /Kevin Haas gave you access to Studio jobs in Tracker/);
   assert.equal(m.replyTo, 'kevin@example.com');
   assert.match(m.text, /https:\/\/x\.test\/l\?a=1&b=2/);
   assert.match(m.html, /href="https:\/\/x\.test\/l\?a=1&amp;b=2"/);
@@ -33,11 +35,11 @@ test('the invite escapes and flattens what people typed', () => {
 
 test('the invite falls back to plain words without names', () => {
   const m = inviteEmail({ to: 'a@b.co', link: 'https://x.test/' });
-  assert.equal(m.subject, 'A teammate invited you to their workspace on Tracker');
+  assert.equal(m.subject, 'A teammate invited you to Tracker by Polecat');
 });
 
 test('resendBody is what the Resend API takes', () => {
   const b = resendBody({ to: 'a@b.co', subject: 's', text: 't', html: 'h', replyTo: 'r@b.co' });
   assert.deepEqual(b, { from: FROM, to: ['a@b.co'], subject: 's', text: 't', html: 'h', reply_to: 'r@b.co' });
-  assert.equal(FROM, 'Tracker <noreply@mail.tracker.polecat.live>');
+  assert.equal(FROM, 'Tracker by Polecat <noreply@mail.tracker.polecat.live>');
 });
